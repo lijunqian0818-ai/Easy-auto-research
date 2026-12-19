@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>研究团队面板</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --surface: #ffffff; --surface-2: #f0eee8; --line: #e2dfd6;
+    --text: #1f1e1b; --text-2: #5c5a53; --text-3: #8a877e;
+    --accent: #2f5fb3;
+    --run-bg: #e3ecfb; --run: #1f4f9e;
+    --ok-bg: #e2f1e6; --ok: #1e6b3a;
+    --warn-bg: #fbeed3; --warn: #8a5a00;
+    --bad-bg: #fbe3e0; --bad: #a12a1e;
+    --idle-bg: #eceae4; --idle: #5c5a53;
+    --radius: 10px;
+    --font: -apple-system, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a; --surface: #202024; --surface-2: #29292e; --line: #34343a;
+      --text: #ecebe7; --text-2: #b3b1aa; --text-3: #86847d;
+      --accent: #8fb4f5;
+      --run-bg: #1d2c47; --run: #a9c6f7;
+      --ok-bg: #1a3324; --ok: #8fd3a5;
+      --warn-bg: #3a2f14; --warn: #edc679;
+      --bad-bg: #40201c; --bad: #f2a69c;
+      --idle-bg: #2b2b30; --idle: #b3b1aa;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--font); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  h2 { font-size: 13px; margin: 0 0 10px; font-weight: 600; color: var(--text-2); letter-spacing: .02em; }
+  .sub { color: var(--text-3); font-size: 12.5px; }
+  .spacer { flex: 1; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 999px;
+          font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--idle-bg); color: var(--idle); }
+  .chip .ico { font-size: 11px; width: 12px; text-align: center; }
+  .chip.run { background: var(--run-bg); color: var(--run); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+  /* things waiting for the user */
+  #todo { border-color: var(--warn); background: var(--warn-bg); }
+  #todo h2 { color: var(--warn); }
+  #todo ul { margin: 0; padding-left: 18px; color: var(--text); }
+  #todo li { margin: 2px 0; }
+
+  /* stage stepper */
+  .stages { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .stage { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface-2); min-width: 0; }
+  .stage .n { font-size: 11.5px; color: var(--text-3); }
+  .stage .name { font-weight: 600; font-size: 13px; margin: 1px 0 6px; overflow-wrap: anywhere; }
+  .stage .gate { font-size: 11.5px; color: var(--text-3); margin-top: 5px; }
+  .stage.active { border-color: var(--run); background: var(--surface); }
+  .stage.gate-wait { border-color: var(--warn); background: var(--surface); }
+  .current { margin: 0 0 12px; color: var(--text-2); }
+  .current b { color: var(--text); font-weight: 600; }
+  @media (max-width: 860px) { .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* team */
+  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface-2); min-width: 0; }
+  .card.busy { background: var(--surface); border-color: var(--run); }
+  .card .top { display: flex; align-items: center; gap: 8px; }
+  .card .name { font-weight: 600; }
+  .card .role { color: var(--text-3); font-size: 12px; margin-bottom: 6px; }
+  .card .job { font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
+  .card .job + .job { border-top: 1px dashed var(--line); padding-top: 6px; }
+  .meta { color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+  code, .path { font-family: var(--mono); font-size: 12px; }
+
+  /* log + files */
+  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+  .cols section { margin-bottom: 14px; }
+  @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--text-3); font-size: 12px; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  tr:last-child td { border-bottom: 0; }
+  td.t, td.d { white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .tablewrap { overflow-x: auto; }
+  details summary { cursor: pointer; }
+  details p { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; white-space: pre-wrap; }
+  .files { list-style: none; margin: 0; padding: 0; }
+  .files li { display: flex; gap: 10px; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .files li:last-child { border-bottom: 0; }
+  .files .path { overflow-wrap: anywhere; }
+  .files .when { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+  .empty { color: var(--text-3); padding: 6px 0; }
+
+  /* idea editor */
+  .ideabar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 380px; resize: vertical; padding: 12px 14px; border-radius: 8px;
+             border: 1px solid var(--line); background: var(--bg); color: var(--text);
+             font: 14px/1.65 var(--font); tab-size: 2; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 7px; border: 1px solid var(--line);
+           background: var(--surface-2); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #conflict { display: none; margin-bottom: 8px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--text); }
+  #conflict button { margin-left: 8px; }
+  #offline { display: none; padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--text); margin-bottom: 14px; }
+
+  /* pages */
+  .tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; background: none;
+                 padding: 8px 16px; margin-bottom: -1px; color: var(--text-2); white-space: nowrap; }
+  .tabs button:hover { background: var(--surface-2); }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .tabs .n { font-weight: 400; color: var(--text-3); font-size: 12px; margin-left: 4px; }
+  .help { margin: -4px 0 12px; color: var(--text-2); font-size: 13px; max-width: 78ch; }
+  .help.warn { color: var(--warn); }
+  .secbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+  .secbar h2 { margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .card.on { background: var(--surface); border-color: var(--accent); }
+  .card.dim .name, .card.dim .role, .card.dim .meta, .card.dim .note { opacity: .62; }
+  .card .note { color: var(--text-2); font-size: 12.5px; margin-top: 6px; overflow-wrap: anywhere; }
+  .card .act { margin-top: 10px; }
+  button.small { padding: 3px 10px; font-size: 12.5px; }
+
+  .switch { flex: none; position: relative; width: 38px; height: 22px; padding: 0; border-radius: 999px;
+            background: var(--idle-bg); border: 1px solid var(--line); }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+                   background: var(--text-3); transition: transform .15s; }
+  .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--surface); }
+  @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+
+  /* equipment */
+  .mono { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+          color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .02em; }
+  .slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 860px) { .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .slot { position: relative; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 6px; padding: 10px 6px 8px; border: 1px dashed var(--line); border-radius: 8px; text-align: center;
+          font-size: 12px; color: var(--text-3); min-width: 0; }
+  .slot.full { border-style: solid; background: var(--surface-2); color: var(--text); cursor: grab; }
+  .slot .nm { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+  .slot .x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; line-height: 1;
+             border: 0; background: none; color: var(--text-3); border-radius: 5px; }
+  .slot .x:hover { background: var(--bad-bg); color: var(--bad); }
+  .dropzone.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  .skill { display: flex; gap: 10px; cursor: grab; }
+  .skill .body { min-width: 0; flex: 1; }
+  .skill .desc { color: var(--text-2); font-size: 12.5px; margin-top: 3px; overflow-wrap: anywhere;
+                 display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--idle-bg); color: var(--text-2); font-size: 11.5px; }
+  .tag.flow { background: var(--run-bg); color: var(--run); }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  input[type="search"] { font: inherit; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line);
+                         background: var(--bg); color: var(--text); min-width: 220px; }
+  input[type="search"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .filters { display: flex; gap: 4px; flex-wrap: wrap; }
+  .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; border-radius: 8px;
+           background: var(--text); color: var(--bg); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  #toast.bad { background: var(--bad); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>研究团队面板</h1>
+    <span class="sub" id="project"></span>
+    <span class="spacer"></span>
+    <span class="sub" id="tracking"></span>
+  </header>
+
+  <div id="offline">面板服务没有响应。请重新运行 <code>python tools/dashboard.py</code>（或双击"启动面板.bat"）。</div>
+
+  <nav class="tabs" role="tablist" aria-label="面板页面">
+    <button role="tab" data-tab="overview" aria-selected="true">总览</button>
+    <button role="tab" data-tab="team" aria-selected="false">阵容</button>
+    <button role="tab" data-tab="gear" aria-selected="false">装备<span class="n" id="gearcount"></span></button>
+    <button role="tab" data-tab="devices" aria-selected="false">设备<span class="n" id="devcount"></span></button>
+  </nav>
+
+  <div id="page-team" hidden>
+    <section>
+      <h2>组长</h2>
+      <p class="help">组长负责拆任务、调度队员、在关卡向你汇报。换组长会自动生成新组长需要的规则和配置文件，并删掉上一位组长的；研究进度和已有产出不受影响。正在进行的会话不会自己停下，请先结束它再换。</p>
+      <p class="help warn" id="switchnote" hidden></p>
+      <div class="grid" id="leads"></div>
+    </section>
+    <section>
+      <h2>外部审稿人</h2>
+      <p class="help" id="indep"></p>
+      <div class="grid" id="reviewers"></div>
+    </section>
+    <section>
+      <h2>队员</h2>
+      <p class="help">队员由组长按阶段派出，这里只是列出来，暂时不能更换。</p>
+      <div class="grid" id="crew"></div>
+    </section>
+  </div>
+
+  <div id="page-gear" hidden>
+    <section class="dropzone" id="slotzone">
+      <div class="secbar"><h2>已装备</h2><span class="sub" id="slotcount"></span></div>
+      <p class="help">组长在研究流程里只调用装备栏里的 skill。点背包里的"装备"，或把卡片拖到这里。改动在组长下一次开工时生效；这是写给组长的规则，目前没有技术上的拦截。</p>
+      <p class="help warn" id="gearwarn" hidden></p>
+      <div class="slots" id="slots"></div>
+    </section>
+    <section class="dropzone" id="bagzone">
+      <div class="secbar">
+        <h2>背包：这台电脑上已安装的 skill</h2>
+        <span class="spacer"></span>
+        <div class="filters" id="filters"></div>
+        <input type="search" id="bagsearch" placeholder="搜索名称或说明" aria-label="搜索 skill">
+      </div>
+      <div class="grid" id="bag"></div>
+    </section>
+  </div>
+
+  <div id="page-devices" hidden>
+    <section>
+      <div class="secbar"><h2>算力设备</h2><span class="spacer"></span><span class="sub" id="sysinfo"></span>
+        <button class="small" id="rescan">重新探测</button></div>
+      <p class="help">实验方案只会用到已启用的设备。停用 GPU 后，团队会把实验规模控制在其余设备能跑的范围内。</p>
+      <div class="grid" id="devs"></div>
+    </section>
+  </div>
+
+  <div id="page-overview">
+  <section id="todo" hidden>
+    <h2>需要你处理</h2>
+    <ul id="todolist"></ul>
+  </section>
+
+  <section>
+    <h2>研究进度</h2>
+    <p class="current" id="current"></p>
+    <div class="stages" id="stages"></div>
+  </section>
+
+  <section>
+    <h2>团队成员</h2>
+    <div class="team" id="team"></div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>任务记录（最近 30 条）</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>开始</th><th>成员</th><th>任务</th><th>状态</th><th>用时</th></tr></thead>
+          <tbody id="log"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="logempty" hidden>还没有任务记录。团队开始工作后，这里会列出每个子 agent、ARS 和外部审稿人的任务。</div>
+    </section>
+    <section>
+      <h2>最近改动的文件</h2>
+      <ul class="files" id="files"></ul>
+    </section>
+  </div>
+
+  <section>
+    <div class="ideabar">
+      <h2 style="margin:0">我的想法 <span class="path">00_idea/idea.md</span></h2>
+      <span class="spacer"></span>
+      <span class="sub" id="ideastate"></span>
+      <button id="reload">放弃修改</button>
+      <button class="primary" id="save">保存 (Ctrl+S)</button>
+    </div>
+    <div id="conflict">
+      这个文件刚刚在磁盘上被改过（可能是 Claude 或你在别处改的），和你这里的修改冲突。
+      <button id="takeDisk">用磁盘上的版本</button><button id="keepMine">保留我的并覆盖</button>
+    </div>
+    <textarea id="idea" spellcheck="false" aria-label="idea.md 的内容"></textarea>
+    <p class="sub" style="margin:8px 0 0">保存后直接写入文件，团队下次读取时就是新内容。研究已经开始后再改想法，请在 Claude 里说一声"我改了 idea"，否则已完成的阶段不会自动重做。</p>
+  </section>
+  </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const STATUS = {
+  running:    ["run",  '<span class="pulse"></span>', "运行中"],
+  done:       ["ok",   '<span class="ico">✓</span>', "已完成"],
+  failed:     ["bad",  '<span class="ico">✕</span>', "失败"],
+  stale:      ["warn", '<span class="ico">?</span>', "可能已中断"],
+  manual:     ["warn", '<span class="ico">✎</span>', "需手动粘贴"],
+  idle:       ["",     '<span class="ico">–</span>', "空闲"],
+};
+const LEAD = {
+  working:    ["run",  '<span class="pulse"></span>', "工作中"],
+  delegating: ["run",  '<span class="pulse"></span>', "等队员完成"],
+  waiting:    ["warn", '<span class="ico">⏸</span>', "等你的指示"],
+  stale:      ["warn", '<span class="ico">?</span>', "可能已中断"],
+  unknown:    ["",     '<span class="ico">–</span>', "还没有记录"],
+};
+const STAGE = {
+  done:   ["ok",   '<span class="ico">✓</span>', "已完成"],
+  active: ["run",  '<span class="pulse"></span>', "进行中"],
+  gate:   ["warn", '<span class="ico">⏸</span>', "等你决定"],
+  rework: ["warn", '<span class="ico">↺</span>', "返工中"],
+  todo:   ["",     '<span class="ico">○</span>', "未开始"],
+};
+const TOOL = { Read: "读取", Write: "写入", Edit: "修改", Bash: "运行", PowerShell: "运行", Grep: "搜索", Glob: "查找文件",
+               WebSearch: "网上搜索", WebFetch: "读网页", Agent: "派任务", Task: "派任务", Skill: "调用 skill", WaitAgent: "等队员完成",
+               SubagentHandback: "提交结果" };
+const chip = ([cls, ico, label]) => `<span class="chip ${cls}">${ico}${esc(label)}</span>`;
+
+function dur(s) {
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return s + " 秒";
+  if (s < 3600) return Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+  return Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分";
+}
+function ago(ts, now) {
+  const s = now - ts;
+  if (s < 5) return "刚刚";
+  if (s < 60) return Math.round(s) + " 秒前";
+  if (s < 3600) return Math.round(s / 60) + " 分钟前";
+  if (s < 86400) return Math.round(s / 3600) + " 小时前";
+  return Math.round(s / 86400) + " 天前";
+}
+const clock = ts => new Date(ts * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+const day = ts => { const d = new Date(ts * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? "" : (d.getMonth() + 1) + "/" + d.getDate() + " "; };
+const toolName = t => TOOL[t] || (String(t).startsWith("mcp__") ? "使用" + String(t).split("__")[1].replace(/_/g, " ") + "工具" : t);
+const action = (a, now) => a ? `${esc(toolName(a.tool))}${a.target ? " " + `<span class="path">${esc(a.target)}</span>` : ""} · ${ago(a.ts, now)}` : "";
+
+let memberLabels = {};
+
+function render(s) {
+  const now = s.now;
+  $("project").textContent = s.project;
+  $("tracking").textContent = s.tracking.has_events
+    ? "最近一次活动：" + ago(s.tracking.last_event, now)
+    : "还没有收到活动记录（团队开始工作后才会有；新加的记录功能需要新开一个 Claude 会话才生效）";
+
+  $("todo").hidden = !s.todo.length;
+  $("todolist").innerHTML = s.todo.map(t => `<li>${esc(t.text)}</li>`).join("");
+
+  $("current").innerHTML = s.status.current ? `当前：<b>${esc(s.status.current)}</b>` : "";
+  $("stages").innerHTML = s.status.stages.map(st => `
+    <div class="stage ${st.state === "active" ? "active" : st.state === "gate" ? "gate-wait" : ""}">
+      <div class="n">阶段 ${st.n}</div>
+      <div class="name">${esc(st.name)}</div>
+      ${chip(STAGE[st.state] || STAGE.todo)}
+      ${st.gate ? `<div class="gate">之后是${esc(st.gate)}</div>` : ""}
+    </div>`).join("") || '<div class="empty">读不到 STATUS.md 里的阶段表。</div>';
+
+  memberLabels = Object.fromEntries(s.members.map(m => [m.key, m.label]));
+  $("team").innerHTML = s.members.map(m => {
+    if (m.key === "lead") {
+      const st = LEAD[s.lead.state] || LEAD.unknown;
+      const busy = s.lead.state === "working" || s.lead.state === "delegating";
+      return `<div class="card ${busy ? "busy" : ""}">
+        <div class="top"><span class="name">${esc(m.label)}</span><span class="spacer"></span>${chip(st)}</div>
+        <div class="role">${esc(m.role)}</div>
+        ${s.lead.since ? `<div class="meta">这个状态已持续 ${dur(now - s.lead.since)}</div>` : ""}
+        ${s.lead.last_action ? `<div class="meta">最近动作：${action(s.lead.last_action, now)}</div>` : ""}
+      </div>`;
+    }
+    const n = m.running.length;
+    const st = n ? [STATUS.running[0], STATUS.running[1], n > 1 ? `运行中 × ${n}` : "运行中"]
+             : m.stale.length ? STATUS.stale
+             : m.enabled === false ? ["", '<span class="ico">○</span>', "已停用"] : STATUS.idle;
+    const jobs = [...m.running, ...m.stale].map(t => `
+      <div class="job"><div>${esc(t.description)}</div>
+        <div class="meta">已用 ${dur(t.duration)}${t.last_action ? " · " + action(t.last_action, now) : ""}</div></div>`).join("");
+    const last = !n && m.last
+      ? `<div class="meta">上一个任务：${esc(m.last.description)} · ${esc((STATUS[m.last.status] || STATUS.idle)[2])} · ${ago(m.last.ended || m.last.started, now)}</div>` : "";
+    return `<div class="card ${n ? "busy" : ""}">
+      <div class="top"><span class="name">${esc(m.label)}</span><span class="spacer"></span>${chip(st)}</div>
+      <div class="role">${esc(m.role)}${m.count_done ? ` · 已完成 ${m.count_done} 个任务` : ""}</div>
+      ${jobs}${last}
+    </div>`;
+  }).join("");
+
+  const rows = s.items.slice(0, 30);
+  $("logempty").hidden = rows.length > 0;
+  $("log").innerHTML = rows.map(t => {
+    const detail = [t.task ? "任务：" + t.task : "", t.result ? "结果：" + t.result : ""].filter(Boolean).join("\n\n");
+    const what = detail
+      ? `<details><summary>${esc(t.description)}</summary><p>${esc(detail)}</p></details>` : esc(t.description);
+    return `<tr><td class="t">${day(t.started)}${clock(t.started)}</td><td>${esc(memberLabels[t.member] || t.member)}</td>
+      <td>${what}</td><td>${chip(STATUS[t.status] || STATUS.idle)}</td><td class="d">${dur(t.duration)}</td></tr>`;
+  }).join("");
+
+  $("files").innerHTML = s.files.map(f =>
+    `<li><span class="path">${esc(f.path)}</span><span class="when">${ago(f.mtime, now)}</span></li>`).join("")
+    || '<li class="empty">还没有文件。</li>';
+}
+
+// keep <details> open across refreshes by not re-rendering while one is open
+async function tick() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    const s = await r.json();
+    lastState = s;
+    $("offline").style.display = "none";
+    if (!document.querySelector("#log details[open]")) render(s);
+  } catch (e) {
+    $("offline").style.display = "block";
+  }
+}
+
+// ---- idea editor ----
+const box = $("idea");
+let saved = "", baseMtime = 0, loaded = false;
+const dirty = () => loaded && box.value !== saved;
+
+function ideaState(msg) {
+  $("ideastate").textContent = msg || (dirty() ? "有未保存的修改" : "已保存，和文件一致");
+  $("save").disabled = !dirty();
+  $("reload").disabled = !dirty();
+}
+function adopt(d, msg) {
+  box.value = saved = d.content; baseMtime = d.mtime; loaded = true;
+  $("conflict").style.display = "none";
+  ideaState(msg);
+}
+async function loadIdea(msg) {
+  const r = await fetch("/api/idea", { cache: "no-store" });
+  adopt(await r.json(), msg);
+}
+async function watchIdea() {
+  if (!loaded) return;
+  try {
+    const d = await (await fetch("/api/idea", { cache: "no-store" })).json();
+    if (Math.abs(d.mtime - baseMtime) < 0.001) return;
+    if (!dirty()) adopt(d, "文件在磁盘上有更新，已同步到这里");
+    else if (d.content !== box.value) { $("conflict").style.display = "block"; pendingDisk = d; }
+    else { saved = d.content; baseMtime = d.mtime; ideaState(); }
+  } catch (e) {}
+}
+let pendingDisk = null;
+async function saveIdea(force) {
+  if (!dirty() && !force) return;
+  ideaState("正在保存…");
+  const r = await fetch("/api/idea", {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" },
+    body: JSON.stringify({ content: box.value, base_mtime: baseMtime, force: !!force }),
+  });
+  const d = await r.json();
+  if (r.status === 409) { pendingDisk = d; $("conflict").style.display = "block"; ideaState("没有保存：文件在磁盘上被改过"); return; }
+  if (!r.ok) { ideaState("保存失败：" + (d.error || r.status)); return; }
+  saved = box.value; baseMtime = d.mtime; $("conflict").style.display = "none";
+  ideaState("已保存 " + new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+}
+box.addEventListener("input", () => ideaState());
+$("save").addEventListener("click", () => saveIdea(false));
+$("reload").addEventListener("click", () => { if (confirm("放弃这里未保存的修改，重新读取文件？")) loadIdea("已重新读取文件"); });
+$("takeDisk").addEventListener("click", () => pendingDisk ? adopt(pendingDisk, "已换成磁盘上的版本") : loadIdea());
+$("keepMine").addEventListener("click", () => saveIdea(true));
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveIdea(false); }
+});
+window.addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---- pages ----
+const TABS = ["overview", "team", "gear", "devices"];
+function show(tab) {
+  if (!TABS.includes(tab)) tab = "overview";
+  for (const t of TABS) $("page-" + t).hidden = t !== tab;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+}
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); });
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+// ---- line-up, equipment, devices: all of it is the one settings file, team.json ----
+let lastState = null, inv = null, conf = null, saving = false, dragging = null, drawn = "";
+let bagFilter = "all", bagQuery = "";
+const FLOW = new Set(["academic-research-skills:deep-research", "academic-research-skills:sr-screener",
+                      "academic-research-skills:academic-paper", "academic-research-skills:academic-paper-reviewer"]);
+const CAUTION = { "academic-research-skills:academic-pipeline": "它是另一套完整流程，会和这里的阶段、关卡冲突" };
+const CREW = ["literature-scout", "researcher", "writer", "ars"];
+
+let toastTimer = 0;
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", bad ? 6000 : 2200);
+}
+function mono(name) {
+  const parts = String(name).split(/[-_.\s:]+/).filter(Boolean);
+  const text = ((parts[0] || "?")[0] + (parts[1] ? parts[1][0] : (parts[0] || "")[1] || "")).toUpperCase();
+  let h = 0; for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) % 360;
+  return `<span class="mono" style="background:hsl(${h} 42% 44%)" aria-hidden="true">${esc(text)}</span>`;
+}
+const toggle = (act, id, on, label, disabled) =>
+  `<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}" data-id="${esc(id)}"${disabled ? " disabled" : ""}></button>`;
+const provider = key => inv ? inv.providers.find(p => p.key === key) : null;
+
+function renderTeam() {
+  const c = conf.config, leadFamily = conf.leads[c.lead].family;
+  $("leads").innerHTML = Object.entries(conf.leads).map(([key, L]) => {
+    const p = provider(key), current = c.lead === key;
+    return `<div class="card ${current ? "on" : ""}">
+      <div class="top"><span class="name">${esc(L.label)}</span><span class="spacer"></span>
+        ${current ? chip(["ok", '<span class="ico">✓</span>', "当前组长"]) : L.ready ? "" : chip(["", '<span class="ico">…</span>', "适配中"])}</div>
+      <div class="role">通过 ${esc(L.via)}</div>
+      <div class="meta">${p ? esc(p.status) : "正在探测…"}</div>
+      ${L.ready ? "" : `<div class="note">还不能当组长：这一家的适配还没有做。</div>`}
+      ${current && L.howto ? `<div class="note"><b>怎么开始：</b>${esc(L.howto)}</div>` : ""}
+      ${current ? "" : `<div class="act"><button class="small" data-act="lead" data-id="${esc(key)}"${L.ready ? "" : " disabled"}>设为组长</button></div>`}
+    </div>`;
+  }).join("");
+
+  // independent = switched on and not the lead's family; usable = also callable right now
+  const usable = conf.independent.filter(k => { const p = provider(conf.reviewers[k].cli); return !p || p.ready; });
+  const n = usable.length, down = conf.independent.length - n;
+  $("indep").className = "help" + (n < 2 ? " warn" : "");
+  $("indep").textContent = (n === 0 ? "现在没有能用的独立审稿人：之后的产出不会经过跨模型审查。"
+    : n === 1 ? "现在只有 1 位能用的独立审稿人。按流程，结果要两个外部模型都审过才能在论文里称为定理。"
+    : `现在有 ${n} 位能用的独立审稿人。`)
+    + (down ? ` 另有 ${down} 位已启用但现在调用不了，对它的请求会写进 reviews/outbox/ 等你手动粘贴。` : "")
+    + " 和组长同一家的模型不算独立审查，会自动排除。";
+  $("reviewers").innerHTML = Object.entries(conf.reviewers).map(([key, R]) => {
+    const p = provider(R.cli), on = !!c.reviewers[key], same = R.family === leadFamily;
+    const state = !on ? ["", '<span class="ico">○</span>', "已停用"]
+      : same ? ["warn", '<span class="ico">!</span>', "和组长同一家"]
+      : p && !p.ready ? ["warn", '<span class="ico">!</span>', "现在调用不了"]
+      : ["ok", '<span class="ico">✓</span>', "已启用"];
+    return `<div class="card ${on ? "" : "dim"}">
+      <div class="top"><span class="name">${esc(R.label)}</span><span class="spacer"></span>${chip(state)}
+        ${toggle("reviewer", key, on, (on ? "停用 " : "启用 ") + R.label)}</div>
+      <div class="role">通过 ${esc(R.via)}</div>
+      <div class="meta">${p ? esc(p.status) : "正在探测…"}</div>
+      ${on ? "" : `<div class="note">停用后，团队对它的调用会被直接拒绝，也不会生成手动粘贴的请求。</div>`}
+    </div>`;
+  }).join("");
+
+  const members = lastState ? lastState.members.filter(m => CREW.includes(m.key)) : [];
+  $("crew").innerHTML = members.map(m => `<div class="card">
+      <div class="top"><span class="name">${esc(m.label)}</span></div><div class="role">${esc(m.role)}</div></div>`).join("")
+    || '<div class="empty">正在读取…</div>';
+}
+
+function renderGear() {
+  const eq = conf.config.skills.equipped, byId = Object.fromEntries(inv.skills.map(s => [s.id, s]));
+  const full = eq.length >= conf.slots;
+  $("gearcount").textContent = `${eq.length}/${conf.slots}`;
+  const L = conf.leads[conf.config.lead];
+  $("gearwarn").hidden = conf.config.lead === "claude";
+  $("gearwarn").textContent = `当前组长是 ${L.label}（${L.via}）：这里列的是装在 Claude Code 里的 skill，${L.label} 看不到它们，装备栏对它暂时不起作用。`;
+  $("slotcount").textContent = `${eq.length} / ${conf.slots} 格` + (full ? "（已满，先卸下一个才能再装）" : "");
+  let slots = "";
+  for (let i = 0; i < conf.slots; i++) {
+    const id = eq[i], s = id && byId[id];
+    slots += !id ? `<div class="slot">空</div>`
+      : `<div class="slot full" draggable="true" data-id="${esc(id)}" title="${esc(s ? s.description : id)}">
+          <button class="x" data-act="unequip" data-id="${esc(id)}" aria-label="卸下 ${esc(id)}">✕</button>
+          ${mono(s ? s.name : id)}<span class="nm">${esc(s ? s.name : id.split(":").pop())}</span>
+          ${s ? "" : '<span class="tag warn">未安装</span>'}</div>`;
+  }
+  $("slots").innerHTML = slots;
+
+  const sources = [["all", "全部"], ["plugin", "插件"], ["personal", "个人"], ["project", "本项目"]]
+    .filter(([k]) => k === "all" || inv.skills.some(s => s.source === k));
+  $("filters").innerHTML = sources.map(([k, label]) =>
+    `<button class="small" data-act="filter" data-id="${k}" aria-pressed="${bagFilter === k}">${label}</button>`).join("");
+  const q = bagQuery.trim().toLowerCase();
+  const list = inv.skills.filter(s => (bagFilter === "all" || s.source === bagFilter)
+    && (!q || (s.name + " " + s.description + " " + s.source_label).toLowerCase().includes(q)));
+  $("bag").innerHTML = list.map(s => {
+    const on = eq.includes(s.id);
+    return `<div class="card skill ${on ? "on" : ""}" draggable="true" data-id="${esc(s.id)}" title="${esc(s.description)}">
+      ${mono(s.name)}
+      <div class="body">
+        <div class="name">${esc(s.name)}</div>
+        <div><span class="tag">${esc(s.source_label)}</span>
+          ${FLOW.has(s.id) ? ' <span class="tag flow">流程用到</span>' : ""}${CAUTION[s.id] ? ' <span class="tag warn">不建议</span>' : ""}</div>
+        <div class="desc">${esc(CAUTION[s.id] ? CAUTION[s.id] + "。" : "")}${esc(s.description || "（没有说明）")}</div>
+        <div class="act"><button class="small ${on ? "" : "primary"}" data-act="${on ? "unequip" : "equip"}" data-id="${esc(s.id)}"
+          ${!on && full ? 'disabled title="装备栏已满"' : ""}>${on ? "卸下" : "装备"}</button></div>
+      </div></div>`;
+  }).join("") || '<div class="empty">没有符合条件的 skill。</div>';
+}
+
+function renderDevices() {
+  const c = conf.config;
+  const isOn = d => d.available && (d.id in c.devices ? c.devices[d.id] : d.default_on);
+  $("devcount").textContent = `${inv.devices.filter(isOn).length}/${inv.devices.length}`;
+  $("devs").innerHTML = inv.devices.map(d => {
+    const on = isOn(d);
+    return `<div class="card ${on ? "on" : d.available ? "" : "dim"}">
+      <div class="top"><span class="name">${esc(d.label)}</span><span class="spacer"></span>
+        ${d.available ? "" : chip(["", '<span class="ico">–</span>', "不可用"])}
+        ${toggle("device", d.id, on, (on ? "停用 " : "启用 ") + d.label, !d.available)}</div>
+      <div class="role">${d.kind === "cloud" ? "云端" : "本机"}</div>
+      <div class="meta">${esc(d.detail)}</div>
+      ${d.note ? `<div class="note">${esc(d.note)}</div>` : ""}
+    </div>`;
+  }).join("");
+  $("sysinfo").textContent = [inv.disk_free_gb != null ? `项目所在磁盘剩余 ${inv.disk_free_gb} GB` : "",
+    "Python " + inv.python, "探测于 " + ago(inv.ts, Date.now() / 1000)].filter(Boolean).join(" · ");
+}
+
+function renderSettings(force) {
+  if (!conf || dragging) return;
+  const key = JSON.stringify([conf, inv && inv.ts, bagFilter, bagQuery, !!lastState]);
+  if (!force && key === drawn) return;
+  drawn = key;
+  renderTeam();
+  if (inv) { renderGear(); renderDevices(); }
+}
+async function loadConf() {
+  if (saving) return;
+  try { conf = await (await fetch("/api/config", { cache: "no-store" })).json(); renderSettings(); } catch (e) {}
+}
+async function loadInv(refresh) {
+  try { inv = await (await fetch("/api/inventory" + (refresh ? "?refresh=1" : ""), { cache: "no-store" })).json(); renderSettings(); }
+  catch (e) { toast("探测失败：面板服务没有响应", true); }
+}
+async function change(mutate) {
+  if (!conf || saving) return;
+  const next = JSON.parse(JSON.stringify(conf.config));
+  mutate(next);
+  saving = true;
+  try {
+    const r = await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" }, body: JSON.stringify(next) });
+    const d = await r.json();
+    if (d.config) conf = d;
+    const sw = d.switched;
+    if (sw) {
+      $("switchnote").hidden = false;
+      $("switchnote").textContent = sw.error ? "组长已切换，但生成文件时出错：" + sw.error
+        : `已切换：写入 ${sw.written.length} 个文件，删除 ${sw.removed.length} 个。` + sw.notes.join(" ");
+    }
+    toast(!r.ok ? "没有保存：" + (d.error || r.status) : sw ? "组长已切换" : "已保存到 team.json，组长下次开工时生效", !r.ok || !!(sw && sw.error));
+  } catch (e) { toast("没有保存：面板服务没有响应", true); }
+  saving = false;
+  renderSettings(true);
+}
+const equip = id => change(c => { if (!c.skills.equipped.includes(id) && c.skills.equipped.length < conf.slots) c.skills.equipped.push(id); });
+const unequip = id => change(c => { c.skills.equipped = c.skills.equipped.filter(x => x !== id); });
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]");
+  if (!b || b.disabled) return;
+  const id = b.dataset.id, act = b.dataset.act;
+  if (act === "lead") change(c => { c.lead = id; });
+  else if (act === "reviewer") change(c => { c.reviewers[id] = !c.reviewers[id]; });
+  else if (act === "device") { const on = b.getAttribute("aria-checked") === "true"; change(c => { c.devices[id] = !on; }); }
+  else if (act === "equip") equip(id);
+  else if (act === "unequip") unequip(id);
+  else if (act === "filter") { bagFilter = id; renderSettings(); }
+});
+$("bagsearch").addEventListener("input", e => { bagQuery = e.target.value; renderSettings(); });
+$("rescan").addEventListener("click", async () => {
+  $("rescan").disabled = true; $("rescan").textContent = "正在探测…";
+  await loadInv(true);
+  $("rescan").disabled = false; $("rescan").textContent = "重新探测";
+});
+
+// drag a skill onto the equipped area to equip it, back onto the bag to take it off
+document.addEventListener("dragstart", e => {
+  const el = e.target.closest && e.target.closest("[draggable][data-id]");
+  if (!el) return;
+  dragging = el.dataset.id;
+  e.dataTransfer.setData("text/plain", dragging); e.dataTransfer.effectAllowed = "move";
+});
+document.addEventListener("dragend", () => { dragging = null; document.querySelectorAll(".dropzone.over").forEach(z => z.classList.remove("over")); });
+for (const [zone, drop] of [["slotzone", equip], ["bagzone", unequip]]) {
+  const z = $(zone);
+  z.addEventListener("dragover", e => { if (dragging) { e.preventDefault(); z.classList.add("over"); } });
+  z.addEventListener("dragleave", e => { if (!z.contains(e.relatedTarget)) z.classList.remove("over"); });
+  z.addEventListener("drop", e => { e.preventDefault(); const id = dragging; dragging = null; z.classList.remove("over"); if (id) drop(id); });
+}
+
+show(location.hash.slice(1));
+loadConf(); loadInv(false);
+setInterval(loadConf, 5000);
+
+loadIdea().catch(() => ideaState("读不到 idea.md"));
+tick();
+setInterval(tick, 2000);
+setInterval(watchIdea, 4000);
+</script>
+</body>
+</html>

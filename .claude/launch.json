@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "research-dashboard",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/dashboard.py"],
+      "port": 8765
+    },
+    {
+      "name": "research-dashboard-8766",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/dashboard.py", "--port", "8766"],
+      "port": 8766
+    }
+  ]
+}

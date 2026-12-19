@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""The team's settings: who leads, which outside reviewers, devices and skills are switched on.
+
+They live in team.json at the project root. The dashboard writes that file when the user
+flips a switch; the lead reads it at the start of every piece of work; ask_reviewer.py
+refuses to call a reviewer that is switched off.
+
+    python tools/team_config.py          # print the settings in effect (creates team.json if missing)
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PATH = ROOT / "team.json"
+
+SLOTS = 12  # how many skills can be equipped at once; each one costs the lead some attention
+
+# family: two members of the same family do not count as independent reviewers of each other.
+# ready: whether this tool can already run the workflow as the lead.
+# partner: the reviewer that also works with the lead as a co-investigator (discussions, independent derivations).
+# howto: how the user starts a session with this lead.
+LEADS = {
+    "claude": {"label": "Claude", "via": "Claude Code", "family": "anthropic", "ready": True, "partner": "gpt",
+               "howto": "在 Claude 桌面版或 Claude Code 里打开这个项目文件夹，输入 /kickoff。"},
+    "codex": {"label": "GPT", "via": "Codex CLI", "family": "openai", "ready": True, "partner": "claude",
+              "howto": "在项目文件夹里打开终端运行 codex。第一次要信任这个项目，并输入 /hooks 审核、信任面板的记录钩子；然后输入 $kickoff。"},
+    "agy": {"label": "Gemini", "via": "Antigravity CLI", "family": "google", "ready": False, "partner": "gpt", "howto": ""},
+}
+REVIEWERS = {
+    "gpt": {"label": "GPT 审稿人", "model": "GPT", "via": "Codex CLI", "cli": "codex", "family": "openai"},
+    "gemini": {"label": "Gemini 审稿人", "model": "Gemini", "via": "Antigravity CLI", "cli": "agy", "family": "google"},
+    "claude": {"label": "Claude 审稿人", "model": "Claude", "via": "Claude Code 命令行", "cli": "claude", "family": "anthropic"},
+}
+DEFAULT_EQUIPPED = [
+    "academic-research-skills:deep-research",
+    "academic-research-skills:sr-screener",
+    "academic-research-skills:academic-paper",
+    "academic-research-skills:academic-paper-reviewer",
+]
+NOTE = "由面板（阵容 / 装备 / 设备三页）写入；组长每次开工时读取。手动修改也可以，格式不对的项会被忽略。"
+
+_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+_SKILL = re.compile(r"^[\w.-]{1,80}(:[\w.-]{1,80})?$")
+
+
+def defaults() -> dict:
+    return {
+        "version": 1,
+        "lead": "claude",
+        "reviewers": {key: True for key in REVIEWERS},
+        "devices": {},  # id -> on/off; a device that is not listed uses its own default
+        "skills": {"equipped": list(DEFAULT_EQUIPPED)},
+    }
+
+
+def clean(data: object) -> tuple[dict, list[str]]:
+    """Return a well-formed copy of `data` and a list of what was wrong with it."""
+    out, problems = defaults(), []
+    if not isinstance(data, dict):
+        return out, ["设置不是一个对象"]
+
+    lead = data.get("lead", out["lead"])
+    if lead not in LEADS:
+        problems.append(f"不认识的组长：{lead!r}")
+    elif not LEADS[lead]["ready"]:
+        problems.append(f"{LEADS[lead]['via']} 还不能当组长（适配层尚未完成）")
+    else:
+        out["lead"] = lead
+
+    reviewers = data.get("reviewers", {})
+    if isinstance(reviewers, dict):
+        for key, on in reviewers.items():
+            if key in REVIEWERS and isinstance(on, bool):
+                out["reviewers"][key] = on
+            else:
+                problems.append(f"忽略了审稿人设置 {key!r}")
+    else:
+        problems.append("reviewers 应该是一个对象")
+
+    devices = data.get("devices", {})
+    if isinstance(devices, dict) and len(devices) <= 64:
+        for key, on in devices.items():
+            if isinstance(key, str) and _ID.match(key) and isinstance(on, bool):
+                out["devices"][key] = on
+            else:
+                problems.append(f"忽略了设备设置 {key!r}")
+    else:
+        problems.append("devices 应该是一个对象")
+
+    skills = data.get("skills", {})
+    equipped = skills.get("equipped") if isinstance(skills, dict) else None
+    if isinstance(equipped, list):
+        seen: list[str] = []
+        for item in equipped:
+            if isinstance(item, str) and _SKILL.match(item) and item not in seen:
+                seen.append(item)
+            else:
+                problems.append(f"忽略了 skill {item!r}")
+        if len(seen) > SLOTS:
+            problems.append(f"装备栏只有 {SLOTS} 格，多出的没有装备")
+            seen = seen[:SLOTS]
+        out["skills"]["equipped"] = seen
+    elif equipped is not None or "skills" in data:
+        problems.append("skills.equipped 应该是一个列表")
+    return out, problems
+
+
+def load() -> dict:
+    """The settings in effect. A missing or unreadable file means the defaults."""
+    try:
+        data = json.loads(PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return defaults()
+    return clean(data)[0]
+
+
+def save(data: object) -> tuple[dict, list[str]]:
+    """Write the settings. Raises ValueError (and writes nothing) if anything in them is wrong."""
+    cfg, problems = clean(data)
+    if problems:
+        raise ValueError("；".join(problems))
+    tmp = PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"_说明": NOTE, **cfg}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    tmp.replace(PATH)
+    return cfg, problems
+
+
+def ensure() -> dict:
+    """Create team.json with the defaults if the project does not have one yet."""
+    if not PATH.is_file():
+        save(defaults())
+    return load()
+
+
+def mtime() -> float:
+    try:
+        return PATH.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def reviewer_enabled(key: str) -> bool:
+    return bool(load()["reviewers"].get(key, True))
+
+
+def independent_reviewers(cfg: dict | None = None) -> list[str]:
+    """Reviewers that are switched on and are not from the lead's own model family."""
+    cfg = cfg or load()
+    family = LEADS[cfg["lead"]]["family"]
+    return [k for k, r in REVIEWERS.items() if cfg["reviewers"].get(k) and r["family"] != family]
+
+
+def same_family_as_lead(key: str, cfg: dict | None = None) -> bool:
+    cfg = cfg or load()
+    return REVIEWERS[key]["family"] == LEADS[cfg["lead"]]["family"]
+
+
+def device_enabled(cfg: dict, device: dict) -> bool:
+    """`device` is an entry from inventory.py; a device that cannot be used is never on."""
+    return bool(device.get("available")) and bool(cfg["devices"].get(device["id"], device.get("default_on", False)))
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    print(json.dumps(ensure(), ensure_ascii=False, indent=2))
