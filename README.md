@@ -46,3 +46,7 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 - AI 会犯错，尤其是数学证明。多个模型都审过也不代表一定对，关键结论请自己核对。
 - 大多数会议和期刊要求披露 AI 的使用情况，投稿前请对照目标会议的政策。
 - 一个完整项目会消耗很多模型额度。
+
+## 许可证
+
+[Apache-2.0](LICENSE)
