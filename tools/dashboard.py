@@ -384,17 +384,20 @@ class Handler(BaseHTTPRequestHandler):
         if length <= 0 or length > 1_000_000:
             return self.send_json({"error": "内容为空或超过 1 MB"}, 400)
         if path == "/api/config":
-            before = team_config.load()["lead"]
+            old = team_config.load()
+            before = old["lead"]
             try:
                 cfg, _ = team_config.save(json.loads(self.rfile.read(length).decode("utf-8")))
             except ValueError as e:  # bad JSON, or settings that are not allowed
                 return self.send_json({"error": str(e) or "bad request", **config_payload()}, 400)
             switched = None
-            if cfg["lead"] != before:  # write the new lead's files, remove the old lead's
-                try:
+            try:
+                if cfg["lead"] != before:  # write the new lead's files, remove the old lead's
                     switched = adapt.apply(cfg["lead"])
-                except Exception as e:
-                    switched = {"error": f"{type(e).__name__}: {e}"}
+                elif cfg["lead"] != "claude" and cfg["skills"] != old["skills"]:
+                    adapt.apply(cfg["lead"])  # hand the newly equipped skills to that lead
+            except Exception as e:
+                switched = {"error": f"{type(e).__name__}: {e}"}
             return self.send_json({"ok": True, "switched": switched, **config_payload()})
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))

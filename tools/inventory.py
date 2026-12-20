@@ -242,7 +242,7 @@ def _skill(path: Path, source: str, source_label: str, prefix: str = "") -> dict
         return None
     desc = meta.get("description", "")
     return {"id": f"{prefix}:{name}" if prefix else name, "name": name, "source": source,
-            "source_label": source_label, "description": desc if len(desc) <= 400 else desc[:399] + "…"}
+            "source_label": source_label, "path": str(path.parent), "description": desc if len(desc) <= 400 else desc[:399] + "…"}
 
 
 def skills() -> list[dict]:

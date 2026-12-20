@@ -572,7 +572,7 @@ function renderGear() {
   $("gearcount").textContent = `${eq.length}/${conf.slots}`;
   const L = conf.leads[conf.config.lead];
   $("gearwarn").hidden = conf.config.lead === "claude";
-  $("gearwarn").textContent = `当前组长是 ${L.label}（${L.via}）：这里列的是装在 Claude Code 里的 skill，${L.label} 看不到它们，装备栏对它暂时不起作用。`;
+  $("gearwarn").textContent = `当前组长是 ${L.label}（${L.via}）：装备“个人”或“本项目”的 skill 时，会复制一份到项目的 .agents/skills/ 给它用；“插件”skill 依赖 Claude Code，它用不了。`;
   $("slotcount").textContent = `${eq.length} / ${conf.slots} 格` + (full ? "（已满，先卸下一个才能再装）" : "");
   let slots = "";
   for (let i = 0; i < conf.slots; i++) {

@@ -172,6 +172,56 @@ class Adapt(Sandbox):
         adapt.apply("claude")
         self.assertEqual((self.tmp / "AGENTS.md").read_text(encoding="utf-8"), "# my own rules\n")
 
+    def test_equipped_personal_skills_are_copied_for_codex(self):
+        src = self.tmp / "installed" / "my-skill"
+        (src / "refs").mkdir(parents=True)
+        (src / "SKILL.md").write_text("---\nname: my-skill\ndescription: d\n---\nbody", encoding="utf-8")
+        (src / "refs" / "a.md").write_text("ref", encoding="utf-8")
+        fake = [{"id": "my-skill", "name": "my-skill", "source": "personal", "path": str(src)},
+                {"id": "plug:deep", "name": "deep", "source": "plugin", "path": str(src)}]
+        saved, adapt.inventory.skills = adapt.inventory.skills, lambda: fake
+        self.addCleanup(setattr, adapt.inventory, "skills", saved)
+        cfg = team_config.defaults()
+        cfg["skills"]["equipped"] = ["my-skill", "plug:deep", "not-installed"]
+        team_config.save(cfg)
+
+        first = adapt.apply("codex")
+        dest = self.tmp / ".agents" / "skills" / "my-skill"
+        self.assertEqual((dest / "refs" / "a.md").read_text(encoding="utf-8"), "ref")
+        self.assertFalse((self.tmp / ".agents" / "skills" / "deep").exists(), "plugin skills are not portable")
+        self.assertTrue(any("plug:deep" in n and "not-installed" in n for n in first["notes"]))
+        self.assertIn(".agents/skills/my-skill/", adapt.apply("codex")["unchanged"])
+
+        cfg["skills"]["equipped"] = []
+        team_config.save(cfg)
+        self.assertIn(".agents/skills/my-skill/", adapt.apply("codex")["removed"])
+        self.assertFalse(dest.exists())
+        self.assertTrue((self.tmp / ".agents" / "skills" / "kickoff" / "SKILL.md").exists())
+
+        cfg["skills"]["equipped"] = ["my-skill"]
+        team_config.save(cfg)
+        adapt.apply("codex")
+        adapt.apply("claude")
+        self.assertFalse((self.tmp / ".agents").exists())
+        self.assertTrue((src / "SKILL.md").exists(), "the installed skill itself is never touched")
+
+    def test_a_skill_folder_the_user_made_is_left_alone(self):
+        mine = self.tmp / ".agents" / "skills" / "my-skill"
+        mine.mkdir(parents=True)
+        (mine / "SKILL.md").write_text("mine", encoding="utf-8")
+        src = self.tmp / "installed" / "my-skill"
+        src.mkdir(parents=True)
+        (src / "SKILL.md").write_text("---\nname: my-skill\n---\n", encoding="utf-8")
+        saved, adapt.inventory.skills = adapt.inventory.skills, lambda: [
+            {"id": "my-skill", "name": "my-skill", "source": "personal", "path": str(src)}]
+        self.addCleanup(setattr, adapt.inventory, "skills", saved)
+        cfg = team_config.defaults()
+        cfg["skills"]["equipped"] = ["my-skill"]
+        team_config.save(cfg)
+        self.assertIn(".agents/skills/my-skill/", adapt.apply("codex")["skipped"])
+        adapt.apply("claude")
+        self.assertEqual((mine / "SKILL.md").read_text(encoding="utf-8"), "mine")
+
     def test_dry_run_writes_nothing(self):
         result = adapt.apply("codex", dry_run=True)
         self.assertTrue(result["written"])
