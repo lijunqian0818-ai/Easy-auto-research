@@ -1,0 +1,301 @@
+"""Tests for the scripts in tools/. They use only the standard library and never call a model.
+
+Run from the project root:
+    python -m unittest discover -s tests -v
+"""
+from __future__ import annotations
+
+import io
+import json
+import shutil
+import sys
+import tempfile
+import time
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import adapt  # noqa: E402
+import dashboard  # noqa: E402
+import dashboard_hook  # noqa: E402
+import inventory  # noqa: E402
+import team_config  # noqa: E402
+
+
+class Sandbox(unittest.TestCase):
+    """Point every module at a throw-away copy of the project, so tests never touch real files."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="ear-test-"))
+        for name in ("CLAUDE.md", "STATUS.md"):
+            shutil.copy(ROOT / name, self.tmp / name)
+        shutil.copytree(ROOT / ".claude", self.tmp / ".claude")
+        (self.tmp / "tools").mkdir()
+        self._saved = [(team_config, "PATH", team_config.PATH), (team_config, "ROOT", team_config.ROOT),
+                       (adapt, "ROOT", adapt.ROOT), (dashboard, "ROOT", dashboard.ROOT),
+                       (dashboard, "EVENTS", dashboard.EVENTS), (dashboard_hook, "LOG", dashboard_hook.LOG),
+                       (dashboard_hook, "LOG_DIR", dashboard_hook.LOG_DIR), (dashboard_hook, "ROOT", dashboard_hook.ROOT)]
+        team_config.PATH, team_config.ROOT = self.tmp / "team.json", self.tmp
+        adapt.ROOT = dashboard.ROOT = dashboard_hook.ROOT = self.tmp
+        dashboard_hook.LOG_DIR = self.tmp / ".dashboard"
+        dashboard_hook.LOG = dashboard.EVENTS = self.tmp / ".dashboard" / "events.jsonl"
+        self._argv, self._stdin = sys.argv, sys.stdin
+
+    def tearDown(self):
+        for module, name, value in self._saved:
+            setattr(module, name, value)
+        sys.argv, sys.stdin = self._argv, self._stdin
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def fire(self, payload: dict, host: str = "claude") -> None:
+        """Deliver one hook event to dashboard_hook, as the agent would."""
+        class Stdin:
+            buffer = io.BytesIO(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+        sys.argv = ["dashboard_hook.py"] + (["--host", host] if host != "claude" else [])
+        sys.stdin = Stdin
+        dashboard_hook.main()
+
+    def events(self) -> list[dict]:
+        return [json.loads(l) for l in dashboard_hook.LOG.read_text(encoding="utf-8").splitlines()]
+
+
+class TeamConfig(Sandbox):
+    def test_defaults_when_missing_or_broken(self):
+        self.assertEqual(team_config.load()["lead"], "claude")
+        team_config.PATH.write_text("{not json", encoding="utf-8")
+        self.assertEqual(team_config.load(), team_config.defaults())
+
+    def test_ensure_creates_the_file(self):
+        self.assertFalse(team_config.PATH.exists())
+        team_config.ensure()
+        self.assertEqual(json.loads(team_config.PATH.read_text(encoding="utf-8"))["lead"], "claude")
+
+    def test_save_round_trip(self):
+        cfg = team_config.defaults()
+        cfg["reviewers"]["gpt"] = False
+        cfg["devices"]["local-gpu-0"] = False
+        cfg["skills"]["equipped"] = ["sympy", "plugin:skill"]
+        team_config.save(cfg)
+        self.assertEqual(team_config.load(), cfg)
+        self.assertFalse(team_config.reviewer_enabled("gpt"))
+
+    def test_bad_settings_are_rejected_and_nothing_is_written(self):
+        for bad in ({"lead": "nobody"}, {"lead": "agy"}, {"reviewers": {"gpt": "yes"}}, {"devices": {"BAD ID": True}},
+                    {"skills": {"equipped": ["../../etc/passwd"]}}, {"skills": {"equipped": "sympy"}}, [1, 2]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                team_config.save(bad)
+        self.assertFalse(team_config.PATH.exists())
+
+    def test_equipped_is_capped_and_deduplicated(self):
+        cfg, problems = team_config.clean({"skills": {"equipped": [f"s{i}" for i in range(20)] + ["s1"]}})
+        self.assertEqual(len(cfg["skills"]["equipped"]), team_config.SLOTS)
+        self.assertTrue(problems)
+
+    def test_reviewers_of_the_leads_family_are_not_independent(self):
+        cfg = team_config.defaults()
+        self.assertEqual(set(team_config.independent_reviewers(cfg)), {"gpt", "gemini"})
+        cfg["lead"] = "codex"
+        self.assertEqual(set(team_config.independent_reviewers(cfg)), {"gemini", "claude"})
+        cfg["reviewers"]["gemini"] = False
+        self.assertEqual(team_config.independent_reviewers(cfg), ["claude"])
+        for lead, meta in team_config.LEADS.items():  # the lead's working partner must be independent of it
+            self.assertNotEqual(team_config.REVIEWERS[meta["partner"]]["family"], meta["family"], lead)
+
+    def test_device_enabled(self):
+        cfg = team_config.defaults()
+        gpu = {"id": "local-gpu-0", "available": True, "default_on": True}
+        cloud = {"id": "hf-jobs", "available": False, "default_on": False}
+        self.assertTrue(team_config.device_enabled(cfg, gpu))
+        cfg["devices"] = {"local-gpu-0": False, "hf-jobs": True}
+        self.assertFalse(team_config.device_enabled(cfg, gpu))
+        self.assertFalse(team_config.device_enabled(cfg, cloud), "a device that cannot be used is never on")
+
+
+class Adapt(Sandbox):
+    def test_codex_files_are_valid(self):
+        result = adapt.apply("codex")
+        self.assertFalse(result["skipped"])
+        rules = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn(adapt.MARK, rules)
+        self.assertLessEqual(len(rules.encode("utf-8")), 32 * 1024, "Codex silently cuts project rules off at 32 KiB")
+        self.assertIn("--reviewer claude", rules)
+        names = set()
+        for path in (self.tmp / ".codex" / "agents").glob("*.toml"):
+            agent = tomllib.loads(path.read_text(encoding="utf-8"))
+            self.assertTrue(agent["name"] and agent["description"] and agent["developer_instructions"].strip())
+            self.assertRegex(agent["name"], r"^[a-z0-9_]+$")
+            names.add(agent["name"])
+        self.assertEqual(names, {"literature_scout", "researcher", "writer"})
+        hooks = json.loads((self.tmp / ".codex" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        self.assertIn("SubagentStop", hooks)
+        self.assertFalse(hooks["Stop"][0]["hooks"][0]["async"], "Stop must run in the foreground or Codex drops it")
+        self.assertTrue(hooks["PreToolUse"][0]["hooks"][0]["async"])
+        tomllib.loads((self.tmp / ".codex" / "config.toml").read_text(encoding="utf-8"))
+        for cmd in ("kickoff", "next", "status", "cross-review"):
+            text = (self.tmp / ".agents" / "skills" / cmd / "SKILL.md").read_text(encoding="utf-8")
+            self.assertTrue(text.startswith(f"---\nname: {cmd}\n"))
+            self.assertNotIn("$ARGUMENTS", text)
+
+    def test_switching_back_removes_everything_generated(self):
+        adapt.apply("codex")
+        result = adapt.apply("claude")
+        self.assertGreaterEqual(len(result["removed"]), 10)
+        for leftover in ("AGENTS.md", ".codex", ".agents"):
+            self.assertFalse((self.tmp / leftover).exists(), leftover)
+
+    def test_second_run_changes_nothing(self):
+        adapt.apply("codex")
+        again = adapt.apply("codex")
+        self.assertEqual((again["written"], again["removed"]), ([], []))
+
+    def test_files_the_user_wrote_are_left_alone(self):
+        (self.tmp / "AGENTS.md").write_text("# my own rules\n", encoding="utf-8")
+        result = adapt.apply("codex")
+        self.assertIn("AGENTS.md", result["skipped"])
+        adapt.apply("claude")
+        self.assertEqual((self.tmp / "AGENTS.md").read_text(encoding="utf-8"), "# my own rules\n")
+
+    def test_dry_run_writes_nothing(self):
+        result = adapt.apply("codex", dry_run=True)
+        self.assertTrue(result["written"])
+        self.assertFalse((self.tmp / "AGENTS.md").exists())
+
+    def test_long_rules_fall_back_to_a_pointer(self):
+        with (self.tmp / "CLAUDE.md").open("a", encoding="utf-8") as f:
+            f.write("\n" + "填充文字。" * 4000)
+        result = adapt.apply("codex")
+        rules = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertLess(len(rules.encode("utf-8")), 32 * 1024)
+        self.assertIn("CLAUDE.md", rules)
+        self.assertTrue(any("太长" in n for n in result["notes"]))
+
+
+class Hook(Sandbox):
+    def test_claude_subagent_task_shows_up_on_the_dashboard(self):
+        s = {"session_id": "s1"}
+        self.fire({**s, "hook_event_name": "UserPromptSubmit", "prompt": "secret words the user typed"})
+        self.fire({**s, "hook_event_name": "PreToolUse", "tool_name": "Agent", "tool_use_id": "t1",
+                   "tool_input": {"subagent_type": "researcher", "description": "证明定理 1", "prompt": "…"}})
+        self.fire({**s, "hook_event_name": "SubagentStart", "agent_id": "a1", "agent_type": "researcher"})
+        self.fire({**s, "hook_event_name": "PreToolUse", "agent_id": "a1", "tool_name": "Write", "tool_use_id": "t2",
+                   "tool_input": {"file_path": str(self.tmp / "theory" / "proofs.md"), "content": "x"}})
+        running = dashboard.build_activity(time.time())
+        self.assertEqual([(t["member"], t["description"], t["status"]) for t in running["items"]],
+                         [("researcher", "证明定理 1", "running")])
+        self.assertEqual(running["items"][0]["last_action"]["target"], "theory/proofs.md")
+        self.fire({**s, "hook_event_name": "SubagentStop", "agent_id": "a1", "last_assistant_message": "证完了"})
+        self.fire({**s, "hook_event_name": "Stop"})
+        done = dashboard.build_activity(time.time())
+        self.assertEqual((done["items"][0]["status"], done["items"][0]["result"]), ("done", "证完了"))
+        self.assertEqual(done["lead"]["state"], "waiting")
+        self.assertNotIn("secret words", dashboard_hook.LOG.read_text(encoding="utf-8"), "typed text must not be stored")
+
+    def test_codex_events_as_seen_from_codex_cli(self):
+        """Shapes captured from a real Codex CLI 0.171 run."""
+        s = {"session_id": "c1", "turn_id": "u1"}
+        self.fire({**s, "hook_event_name": "SessionStart", "source": "startup"}, "codex")
+        self.fire({**s, "hook_event_name": "UserPromptSubmit", "prompt": "$kickoff"}, "codex")
+        spawn = {"task_name": "search_papers", "agent_type": "literature_scout", "fork_turns": "none", "message": "gAAAAAB-encrypted"}
+        self.fire({**s, "hook_event_name": "PreToolUse", "tool_name": "collaborationspawn_agent", "tool_use_id": "k1", "tool_input": spawn}, "codex")
+        self.fire({**s, "hook_event_name": "PostToolUse", "tool_name": "collaborationspawn_agent", "tool_use_id": "k1",
+                   "tool_input": spawn, "tool_response": '{"task_name":"/root/search_papers"}'}, "codex")
+        self.fire({**s, "hook_event_name": "SubagentStart", "agent_id": "g1", "agent_type": "literature_scout"}, "codex")
+        self.fire({**s, "hook_event_name": "PreToolUse", "tool_name": "collaborationwait_agent", "tool_use_id": "k2",
+                   "tool_input": {"timeout_ms": 10000}}, "codex")
+        self.fire({**s, "hook_event_name": "PreToolUse", "agent_id": "g1", "agent_type": "literature_scout",
+                   "tool_name": "Bash", "tool_use_id": "k3", "tool_input": {"command": "python tools/search_resources.py arxiv x"}}, "codex")
+        mid = dashboard.build_activity(time.time())
+        self.assertEqual([(t["member"], t["description"], t["status"]) for t in mid["items"]],
+                         [("literature-scout", "search papers", "running")])
+        self.fire({**s, "hook_event_name": "SubagentStop", "agent_id": "g1", "agent_type": "literature_scout",
+                   "last_assistant_message": "找到 12 篇"}, "codex")
+        self.fire({**s, "hook_event_name": "Stop"}, "codex")
+        end = dashboard.build_activity(time.time())
+        self.assertEqual((end["items"][0]["status"], end["items"][0]["result"]), ("done", "找到 12 篇"))
+        self.assertEqual(end["lead"]["state"], "waiting")
+        self.assertTrue(all(e.get("host") == "codex" for e in self.events()))
+        self.assertNotIn("encrypted", dashboard_hook.LOG.read_text(encoding="utf-8"))
+
+    def test_codex_patch_and_permission_request(self):
+        patch = "*** Begin Patch\n*** Update File: STATUS.md\n@@\n-a\n+b\n*** Add File: x.md\n+hi\n*** End Patch"
+        self.fire({"session_id": "c", "hook_event_name": "PreToolUse", "tool_name": "apply_patch", "tool_use_id": "p",
+                   "tool_input": {"command": patch}}, "codex")
+        self.fire({"session_id": "c", "hook_event_name": "PermissionRequest", "tool_name": "Bash",
+                   "tool_input": {"command": "pip install x", "description": "needs network"}}, "codex")
+        edit, ask = self.events()
+        self.assertEqual((edit["tool"], edit["target"]), ("Edit", "STATUS.md 等 2 个文件"))
+        self.assertEqual(ask["event"], "Notification")
+        self.assertIn("needs network", ask["message"])
+        self.assertIn("Codex", dashboard.build_activity(time.time())["lead"]["notice"]["text"])
+
+    def test_odd_but_valid_input_is_recorded_without_error(self):
+        for payload in ({"hook_event_name": 5, "tool_input": "x"}, {"tool_name": "Bash", "tool_input": None}, {}):
+            self.fire(payload, "codex")
+        self.assertEqual(len(self.events()), 3)
+
+    def test_the_script_always_exits_zero(self):
+        """Recording must never get in the agent's way, whatever arrives on stdin."""
+        import subprocess
+        for raw in (b"", b"not json", b"[1,2,3]", b"\xff\xfe"):  # none of these is an event, so nothing is written
+            p = subprocess.run([sys.executable, str(ROOT / "tools" / "dashboard_hook.py"), "--host", "codex"],
+                               input=raw, capture_output=True, timeout=30)
+            self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b"", b""), raw)
+
+
+class Dashboard(Sandbox):
+    def test_template_status_file_parses(self):
+        status = dashboard.parse_status()
+        self.assertEqual([s["n"] for s in status["stages"]], list(range(7)))
+        self.assertTrue(all(s["state"] == "todo" for s in status["stages"]))
+        self.assertIn("/kickoff", status["current"])
+
+    def test_every_documented_stage_state_is_recognised(self):
+        text = (self.tmp / "STATUS.md").read_text(encoding="utf-8")
+        for mark, state in (("🔄 进行中", "active"), ("🚦 等待用户", "gate"), ("↺ 返工中", "rework"), ("✅ 完成", "done")):
+            (self.tmp / "STATUS.md").write_text(text.replace("| 1 文献与新颖性 | ⬜ 未开始 |", f"| 1 文献与新颖性 | {mark} |"), encoding="utf-8")
+            self.assertEqual(dashboard.parse_status()["stages"][1]["state"], state, mark)
+
+    def test_state_for_an_untouched_project(self):
+        (self.tmp / "00_idea").mkdir()
+        (self.tmp / "00_idea" / "idea.md").write_text("# 我的研究想法\n\n## 1. 一句话描述想法\n\n\n## 2. 别的\n", encoding="utf-8")
+        dashboard.IDEA, saved = self.tmp / "00_idea" / "idea.md", dashboard.IDEA
+        try:
+            state = dashboard.build_state()
+        finally:
+            dashboard.IDEA = saved
+        self.assertTrue(any(t["kind"] == "start" for t in state["todo"]))
+        keys = [m["key"] for m in state["members"]]
+        self.assertIn("gpt", keys)
+        self.assertNotIn("claude", keys, "a reviewer from the lead's own family is not shown")
+        json.dumps(state)
+
+
+class Inventory(unittest.TestCase):
+    def write(self, text: str) -> Path:
+        d = Path(tempfile.mkdtemp(prefix="ear-skill-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "SKILL.md").write_text(text, encoding="utf-8")
+        return d / "SKILL.md"
+
+    def test_frontmatter_styles(self):
+        plain = inventory._frontmatter(self.write("---\nname: a\ndescription: Does a thing.\nlicense: MIT\n---\nbody"))
+        self.assertEqual(plain, {"name": "a", "description": "Does a thing."})
+        folded = inventory._frontmatter(self.write("---\nname: b\ndescription: >-\n  first line\n  second line\nother: x\n---\n"))
+        self.assertEqual(folded["description"], "first line second line")
+        quoted = inventory._frontmatter(self.write('---\nname: c\ndescription: "Starts here\n  and ends here."\nmetadata:\n  v: 1\n---\n'))
+        self.assertEqual(quoted["description"], "Starts here and ends here.")
+        self.assertEqual(inventory._frontmatter(self.write("no front matter")), {})
+
+    def test_devices_always_include_the_cpu(self):
+        devices = inventory.devices()
+        self.assertEqual(devices[0]["id"], "local-cpu")
+        for d in devices:
+            self.assertRegex(d["id"], r"^[a-z0-9][a-z0-9-]{0,39}$")
+            self.assertEqual({"id", "kind", "label", "detail", "available", "default_on", "note"}, set(d))
+
+
+if __name__ == "__main__":
+    unittest.main()
