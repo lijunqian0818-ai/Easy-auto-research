@@ -1,10 +1,12 @@
 # Easy-auto-research
 
+中文 | [English](README.en.md)
+
 一套多 AI 协作的科研流程：一个模型当组长，带三个队员（查文献、做研究、写论文），再请别家的模型当独立审稿人，把一个想法推进成一篇理论和实验兼备的论文。你只在 5 个关卡上做决定。
 
 A multi-agent research workflow: one model leads a small team (literature scout, researcher, writer), models from other vendors review the work independently, and you approve at five gates.
 
-> 目前是早期版本，面向 optimization × AI 方向，界面和文档只有中文。组长为 Claude 的流程最完整；组长为 GPT（Codex）或 Gemini（Antigravity）是试验功能，只验证过各个机制，还没有跑完过一个完整的研究阶段。
+> 目前是早期版本，面向 optimization × AI 方向，面板可以在中文和英文之间切换（右上角），组长会用你选的语言和你交流；团队规则和详细说明只有中文。组长为 Claude 的流程最完整；组长为 GPT（Codex）或 Gemini（Antigravity）是试验功能，只验证过各个机制，还没有跑完过一个完整的研究阶段。
 
 ## 它能做什么
 
@@ -43,7 +45,7 @@ python tools/new_project.py ../my-research
 |---|---|
 | `CLAUDE.md` | 团队规则和流程，唯一的源头 |
 | `.claude/` | 三个队员的角色设定、快捷命令、面板的记录钩子 |
-| `tools/` | 面板、外部审稿、搜索、下载、本机探测、换组长的生成器、新建项目 |
+| `tools/` | 面板（`i18n.py` 是英文翻译表）、外部审稿、搜索、下载、本机探测、换组长的生成器、新建项目 |
 | `tests/` | 工具的自动化测试：`python -m unittest discover -s tests` |
 | `team.json` | 团队配置，第一次打开面板时自动创建，由面板写入（不进仓库） |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | 研究各阶段的产出 |

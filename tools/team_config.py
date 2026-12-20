@@ -44,6 +44,7 @@ DEFAULT_EQUIPPED = [
 ]
 NOTE = "由面板（阵容 / 装备 / 设备三页）写入；组长每次开工时读取。手动修改也可以，格式不对的项会被忽略。"
 
+LANGUAGES = ["", "zh", "en"]  # "" = not chosen: the panel follows the browser, the lead follows the user
 EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"]  # reasoning effort, where the reviewer's CLI has one
 _MODEL = re.compile(r"^[\w.:/()\- ]{0,80}$")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -54,6 +55,7 @@ def defaults() -> dict:
     return {
         "version": 1,
         "lead": "claude",
+        "language": "",
         "reviewers": {key: True for key in REVIEWERS},
         # model "" = let the reviewer's own command-line tool decide; effort only applies to GPT
         "reviewer_options": {"gpt": {"model": "", "effort": "low"}, "gemini": {"model": ""}, "claude": {"model": ""}},
@@ -75,6 +77,12 @@ def clean(data: object) -> tuple[dict, list[str]]:
         problems.append(f"{LEADS[lead]['via']} 还不能当组长（适配层尚未完成）")
     else:
         out["lead"] = lead
+
+    language = data.get("language", "")
+    if language in LANGUAGES:
+        out["language"] = language
+    else:
+        problems.append(f"语言只能是 zh 或 en：{language!r}")
 
     reviewers = data.get("reviewers", {})
     if isinstance(reviewers, dict):

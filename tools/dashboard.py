@@ -29,6 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import adapt
+import i18n
 import inventory
 import team_config
 
@@ -389,6 +390,7 @@ def config_payload() -> dict:
     cfg = team_config.load()
     return {"config": cfg, "mtime": team_config.mtime(), "slots": team_config.SLOTS,
             "leads": team_config.LEADS, "reviewers": team_config.REVIEWERS, "efforts": team_config.EFFORTS,
+            "languages": [x for x in team_config.LANGUAGES if x],
             "independent": team_config.independent_reviewers(cfg)}
 
 
@@ -408,7 +410,12 @@ class Handler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").split(":")[0]
         return host in ("127.0.0.1", "localhost")
 
+    def english(self) -> bool:
+        return "lang=en" in self.path.partition("?")[2].split("&")
+
     def send_json(self, obj, code: int = 200) -> None:
+        if self.english():
+            obj = i18n.translate(obj)
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -433,6 +440,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(build_state())
         elif path == "/api/idea":
             self.send_json(idea_payload())
+        elif path == "/api/i18n":
+            self.send_json({"en": i18n.UI})
         elif path == "/api/config":
             self.send_json(config_payload())
         elif path == "/api/readiness":

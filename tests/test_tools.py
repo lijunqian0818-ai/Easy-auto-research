@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import adapt  # noqa: E402
 import dashboard  # noqa: E402
 import dashboard_hook  # noqa: E402
+import i18n  # noqa: E402
 import inventory  # noqa: E402
 import team_config  # noqa: E402
 
@@ -413,6 +414,61 @@ class Dashboard(Sandbox):
         self.assertIn("gpt", keys)
         self.assertNotIn("claude", keys, "a reviewer from the lead's own family is not shown")
         json.dumps(state)
+
+
+class English(Sandbox):
+    def chinese(self, obj, key=""):
+        """Every string in a translated payload that still has Chinese in it."""
+        if isinstance(obj, str):
+            return [obj] if i18n.CJK.search(obj) else []
+        if isinstance(obj, list):
+            return [s for v in obj for s in self.chinese(v, key)]
+        if isinstance(obj, dict):
+            return [s for k, v in obj.items() if k not in i18n.SKIP_KEYS for s in self.chinese(v, k)]
+        return []
+
+    def test_every_text_on_the_page_has_english(self):
+        self.assertEqual(i18n.missing(), [])
+
+    def test_placeholders_survive_translation(self):
+        import re
+        for zh, en in i18n.UI.items():
+            self.assertEqual(sorted(re.findall(r"\{\w+\}", zh)), sorted(re.findall(r"\{\w+\}", en)), zh)
+
+    def test_what_the_server_sends_is_fully_translated(self):
+        full = {"ts": time.time(), "python": "3.13", "disk_free_gb": 10, "providers": [
+                    {"key": "claude", "found": False, "ready": False, "status": "没有安装命令行版（当组长用桌面版就够；当审稿人需要命令行版）"},
+                    {"key": "codex", "found": True, "ready": False, "status": "已安装，未登录（在终端运行 codex 登录）"},
+                    {"key": "agy", "found": True, "ready": True, "status": "已登录，可用 8 个 Gemini 模型"}],
+                "devices": inventory.devices() + [{"id": "local-gpu-0", "kind": "local", "label": "本机 GPU 0",
+                            "detail": "Some GPU · 显存 16 GB", "available": True, "default_on": True,
+                            "note": "这个 Python 环境里的 PyTorch（2.5+cpu）是 CPU 版，用不了 GPU；跑 GPU 实验前要换成 CUDA 版"}],
+                "skills": [{"id": "academic-research-skills:deep-research", "name": "deep-research", "source": "plugin",
+                            "source_label": "插件 academic-research-skills", "description": "x"}]}
+        saved, dashboard.inventory.get = dashboard.inventory.get, lambda refresh=False: full
+        self.addCleanup(setattr, dashboard.inventory, "get", saved)
+        text = (self.tmp / "STATUS.md").read_text(encoding="utf-8")
+        (self.tmp / "STATUS.md").write_text(text.replace("| 1 文献与新颖性 | ⬜ 未开始 |", "| 1 文献与新颖性 | 🚦 等待用户 |"), encoding="utf-8")
+        self.fire({"session_id": "s", "hook_event_name": "Notification", "message": ""})
+        for lead in ("claude", "codex", "agy"):
+            team_config.save({**team_config.defaults(), "lead": lead, "reviewers": {"gpt": False, "gemini": False, "claude": False}})
+            notes = adapt.apply(lead)["notes"]
+            for name, payload in (("state", dashboard.build_state()), ("readiness", dashboard.readiness()),
+                                  ("config", dashboard.config_payload()), ("inventory", full), ("notes", notes)):
+                self.assertEqual(self.chinese(i18n.translate(payload)), [], f"{lead} {name}")
+
+    def test_text_we_did_not_write_is_left_alone(self):
+        mine = {"description": "检索论文", "task": "讨论：不要翻译", "members": [{"label": "我的队员"}]}
+        self.assertEqual(i18n.translate(mine), mine)
+        self.assertEqual(i18n.text("讨论：positioning"), "Discussion: positioning")
+        self.assertEqual(i18n.text("关卡等你决定：阶段 2 理论建模 + 实验方案。在 Claude 里回复 /next 或写下返工意见。"),
+                         "A gate is waiting for your decision: stage 2, Theory + experiment plan. Reply /next to the lead, or say what to redo.")
+
+    def test_language_setting(self):
+        self.assertEqual(team_config.defaults()["language"], "")
+        self.assertEqual(team_config.clean({"language": "en"})[0]["language"], "en")
+        with self.assertRaises(ValueError):
+            team_config.save({"language": "fr"})
 
 
 class NewProject(unittest.TestCase):
