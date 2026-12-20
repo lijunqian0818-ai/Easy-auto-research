@@ -28,7 +28,8 @@ LEADS = {
                "howto": "在 Claude 桌面版或 Claude Code 里打开这个项目文件夹，输入 /kickoff。"},
     "codex": {"label": "GPT", "via": "Codex CLI", "family": "openai", "ready": True, "partner": "claude",
               "howto": "在项目文件夹里打开终端运行 codex。第一次要信任这个项目，并输入 /hooks 审核、信任面板的记录钩子；然后输入 $kickoff。"},
-    "agy": {"label": "Gemini", "via": "Antigravity CLI", "family": "google", "ready": False, "partner": "gpt", "howto": ""},
+    "agy": {"label": "Gemini", "via": "Antigravity CLI", "family": "google", "ready": True, "partner": "gpt",
+            "howto": "在项目文件夹里打开终端运行 agy。第一次要信任这个文件夹，面板的记录钩子和自定义队员才会加载；然后输入 /kickoff。"},
 }
 REVIEWERS = {
     "gpt": {"label": "GPT 审稿人", "model": "GPT", "via": "Codex CLI", "cli": "codex", "family": "openai"},

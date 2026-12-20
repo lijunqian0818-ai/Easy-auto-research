@@ -84,6 +84,58 @@ def from_codex(data: dict) -> None:
         data["tool_input"] = {"file_path": files[0] + (f" 等 {len(files)} 个文件" if len(files) > 1 else "")} if files else {}
 
 
+AGY_TOOLS = {"run_command": "Bash", "read_file": "Read", "write_file": "Write", "edit_file": "Edit",
+             "search_web": "WebSearch", "send_message": "SubagentHandback"}
+
+
+def from_agy(data: dict) -> list[dict]:
+    """Turn one Antigravity event (camelCase, see antigravity.google/docs/hooks) into Claude-Code-shaped ones.
+
+    Shapes checked against Antigravity CLI 1.6.1. It has no events for a subagent starting or
+    stopping. A subagent is recognised by its conversationId differing from rootConversationId;
+    the dashboard treats the first event it sees from such a conversation as that subagent's start.
+    """
+    name = data.get("hookEventName") or ""
+    conv = str(data.get("conversationId") or "")
+    root = str(data.get("rootConversationId") or conv)
+    base = {"session_id": root}
+    if conv and conv != root:
+        base["agent_id"] = conv
+    call = data.get("toolCall") if isinstance(data.get("toolCall"), dict) else {}
+    args = call.get("args") if isinstance(call.get("args"), dict) else {}
+    tool = str(call.get("name") or "")
+
+    if name == "PreInvocation":  # the model is about to be called: the lead (or a subagent) is working
+        return [] if "agent_id" in base else [{**base, "hook_event_name": "UserPromptSubmit"}]
+    if name == "Stop":
+        if "agent_id" in base:
+            return [{**base, "hook_event_name": "SubagentStop"}]
+        # the lead also "stops" while its subagents are still working; only the last stop means it is your turn
+        return [{**base, "hook_event_name": "Stop"}] if data.get("fullyIdle", True) else []
+    if name not in ("PreToolUse", "PostToolUse"):
+        return [{**base, "hook_event_name": name}]
+
+    out = {**base, "hook_event_name": name, "tool_use_id": call.get("id"), "tool_name": AGY_TOOLS.get(tool, tool)}
+    if name == "PostToolUse" and data.get("error"):
+        out["hook_event_name"], out["error"] = "PostToolUseFailure", data["error"]
+    if tool == "invoke_subagent":  # one call can start several subagents: one dashboard task each
+        several = args.get("Subagents")  # seen flat (Prompt, Role, TypeName) for one; documented as a list
+        specs = [s for s in several if isinstance(s, dict)] if isinstance(several, list) and several else [args]
+        return [{**out, "tool_use_id": f"{call.get('id')}#{i}", "tool_name": "Agent",
+                 "tool_input": {"subagent_type": first(s, "TypeName") or "subagent", "description": first(s, "Role"),
+                                "prompt": first(s, "Prompt"), "run_in_background": True}}
+                for i, s in enumerate(specs)]
+    if tool == "run_command":
+        out["tool_input"] = {"description": first(args, "toolSummary"), "command": first(args, "CommandLine")}
+    elif tool in ("read_file", "write_file", "edit_file"):
+        out["tool_input"] = {"file_path": first(args, "Path")}
+    elif tool == "search_web":
+        out["tool_input"] = {"query": first(args, "query")}
+    elif tool == "send_message":
+        out["tool_input"] = {"message": first(args, "Message")}
+    return [out]
+
+
 def main() -> None:
     # read bytes and decode as UTF-8 ourselves: on Chinese Windows the default would be GBK
     raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
@@ -91,6 +143,8 @@ def main() -> None:
     if not isinstance(data, dict):
         return
     host = sys.argv[sys.argv.index("--host") + 1] if "--host" in sys.argv[:-1] else "claude"
+    if host == "agy":
+        print("{}")  # Antigravity reads a JSON decision from stdout; an empty one means "carry on"
     if (LOG_DIR / "raw_capture").exists():
         # Debugging aid for adapting a new lead: while a file named .dashboard/raw_capture exists, the
         # events are also kept exactly as received, INCLUDING prompt text. Delete both files afterwards.
@@ -98,6 +152,11 @@ def main() -> None:
             f.write(json.dumps({"host": host, "data": data}, ensure_ascii=False) + "\n")
     if host == "codex":
         from_codex(data)
+    for one in (from_agy(data) if host == "agy" else [data]):
+        record(one, host)
+
+
+def record(data: dict, host: str) -> None:
     name = data.get("hook_event_name") or ""
     tool = data.get("tool_name") or ""
     inp = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}

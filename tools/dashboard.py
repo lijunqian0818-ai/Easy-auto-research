@@ -121,6 +121,15 @@ def build_activity(now: float) -> dict:
         name, ts, tool = ev.get("event"), ev["ts"], ev.get("tool")
         agent_id = ev.get("agent_id")
 
+        if agent_id and agent_id not in by_agent and ev.get("host") == "agy":
+            # Antigravity never announces a subagent: the first event from its conversation stands in
+            # for the start. Which launched task it belongs to is a guess (the oldest one still waiting).
+            waiting = [t for t in tasks.values() if not t["agent_id"] and t["session"] == ev.get("session")
+                       and (t["status"] == "running" or t.get("soft"))]
+            if waiting:
+                waiting[0].update(agent_id=agent_id, last_ts=ts, status="running", ended=None, soft=False)
+                by_agent[agent_id] = waiting[0]
+
         if name == "UserPromptSubmit":
             lead.update(state="working", since=ts, session=ev.get("session"), notice=None)
         elif name == "Stop":
@@ -305,8 +314,14 @@ def build_state() -> dict:
         if m["key"] == "lead":
             m["label"] = f"组长（{lead_meta['label']}）"
     # a reviewer from the lead's own family is not part of the team, unless it has history to show
-    members = [m for m in members if not (m["key"] in team_config.REVIEWERS and team_config.same_family_as_lead(m["key"], cfg)
-                                          and not (m["running"] or m["stale"] or m["last"]))]
+    def absent(m: dict) -> bool:
+        if m["running"] or m["stale"] or m["last"]:
+            return False
+        if m["key"] == "ars":  # a Claude Code plugin: only a Claude lead can use it
+            return cfg["lead"] != "claude"
+        return m["key"] in team_config.REVIEWERS and team_config.same_family_as_lead(m["key"], cfg)
+
+    members = [m for m in members if not absent(m)]
     if len(team_config.independent_reviewers(cfg)) == 0:
         todo.append({"kind": "review", "text": "两位外部审稿人都已停用：之后的产出不会经过跨模型审查（可在“阵容”页重新启用）"})
 

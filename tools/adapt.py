@@ -11,6 +11,7 @@ the equivalents for the lead chosen in team.json:
     python tools/adapt.py --dry-run       # only say what would be written or removed
 
     lead = claude   nothing to generate; files generated earlier for other leads are removed
+    lead = agy      AGENTS.md, .agents/agents/*.md, .agents/hooks.json, .agents/skills/ (as for codex)
     lead = codex    AGENTS.md, .codex/agents/*.toml, .codex/hooks.json, .codex/config.toml,
                     .agents/skills/<shortcut>/SKILL.md, and a copy of each equipped personal
                     or project skill in .agents/skills/<skill>/ (plugin skills cannot be copied:
@@ -198,9 +199,91 @@ def codex_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
     return files, copies, notes
 
 
-GENERATORS = {"claude": lambda cfg: ({}, {}, []), "codex": codex_files}
+# ---------------------------------------------------------------- Antigravity
+
+AGY_MEMBER_TOOLS = ["read_file", "write_file", "edit_file", "run_command", "manage_task", "search_web", "send_message"]
+
+
+def agy_preamble(team: list[dict], cmds: list[dict], inline: bool) -> str:
+    names = " / ".join(f"`{m['name']}`" for m in team)
+    skills = " ".join(f"`/{c['name']}`" for c in cmds)
+    rules_ref = ("下面“团队规则原文”" if inline else
+                 "项目根目录的 `CLAUDE.md`（团队规则原文，**每次开始工作前先完整读一遍**）")
+    return f"""# 研究团队规则（组长：Gemini / Antigravity）
+
+你（Antigravity CLI 主会话）是这个研究团队的**组长 (PI)**。{rules_ref}是为 Claude Code 写的，除下表外**全部适用于你**。
+其中 Claude Code 专有的说法，按这张表理解：
+
+| 规则里的说法 | 你在 Antigravity 里怎么做 |
+|---|---|
+| “你（Claude Code 主会话）是组长” | 组长是你 |
+| 子 agent {names} | 同名的自定义 agent（定义在 `.agents/agents/`）。规则里写“派 ××”的地方，用 `invoke_subagent` 启动对应的 agent：`TypeName` 写 agent 名；互不依赖的任务放在同一次调用里一起启动，等全部返回后再整合 |
+| 派子 agent 时“`description` 写成一句中文任务名” | `invoke_subagent` 的 `Role` 写成一句看得懂的中文任务名（如“检索论文”“证明定理 1”），面板显示它 |
+| `/kickoff` `/next` `/status` `/cross-review` 等命令 | 同名 skill：{skills}（在 `.agents/skills/`） |
+| “Gemini”：不参与讨论的独立审稿人 | 你自己就是 Gemini 家族，不能审自己的产出。这个角色由 **Claude** 承担：规则里每一处 `--reviewer gemini` 都改成 `--reviewer claude`，同样**不要**把讨论记录发给它。脚本会拒绝 `--reviewer gemini`（退出码 4） |
+| “GPT（Codex）”：合作研究者 + 外部审稿人 | 不变 |
+| “不要直接运行 `codex` / `agy` / `gemini`” | 同样不要直接运行 `codex` / `claude`；外部模型只通过 `python tools/ask_reviewer.py` 调用 |
+| ARS 插件、ARS skill（`deep-research`、`sr-screener`、`academic-paper`、`academic-paper-reviewer`） | ARS 是 Claude Code 插件，**你用不了**。规则里每一处“运行 ARS ××”都改为：你自己按那一步的目的完成（文献综述、按标准筛选、事实核查、方法审查、模拟审稿、引用核查），并在该步的产出文件和关卡汇报里写明“未使用 ARS，由组长直接完成”。不要写成运行过 ARS |
+| `team.json` 的 `skills.equipped` | 装备栏里的个人 skill 和项目 skill 已经复制到 `.agents/skills/`，你可以直接用，并且只用这些（外加上面几个命令 skill）。装备栏里的 Claude 插件 skill（名字里带冒号的）你用不了，当作没有装备 |
+| “Gemini 加强审查（可选的人工通道）” | 改为 Claude 加强审查：用 `--reviewer claude --manual` 写出请求，由用户粘贴到 Claude 应用 |
+| “环境说明”里关于组长模型和强度的话 | 与你无关，忽略 |
+| “想改流程就改 CLAUDE.md” | 仍然改 `CLAUDE.md`，然后运行 `python tools/adapt.py` 重新生成本文件。不要直接改本文件 |
+
+其余全部照旧：阶段和关卡、到关卡必须停下等用户、`STATUS.md` 的写法、`team.json`、搜索与下载规则、铁律。
+"""
+
+
+def agy_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
+    """For Antigravity (Gemini) as the lead. Written from its documentation; see the notes for what is untested."""
+    notes: list[str] = []
+    files: dict[str, str] = {}
+    team, cmds = members(), shortcuts()
+    rules = read(ROOT / "CLAUDE.md")
+    head = f"<!-- {NOTE} Source: CLAUDE.md -->\n"
+    inline = head + agy_preamble(team, cmds, True) + "\n---\n\n# 团队规则原文（CLAUDE.md）\n\n" + rules
+    if len(inline.encode("utf-8")) <= AGENTS_MD_BUDGET:
+        files["AGENTS.md"] = inline
+    else:
+        files["AGENTS.md"] = head + agy_preamble(team, cmds, False)
+        notes.append("CLAUDE.md 太长，AGENTS.md 里改成了“开工前先读 CLAUDE.md”。规则是否被读到取决于模型是否照做。")
+
+    for m in team:
+        body = (f"你是研究团队的成员 `{m['name']}`，由组长（Antigravity 主会话）派出。\n"
+                "文中提到的 `WebSearch` / `WebFetch` 指你自己的联网搜索和读网页能力；没有联网能力时如实说明，不要编造。\n"
+                "做完后用 `send_message` 把总结发回给组长。\n\n" + m["body"])
+        files[f".agents/agents/{m['name']}.md"] = (
+            f"---\nname: {m['name']}\ndescription: {json.dumps(m['description'], ensure_ascii=False)}\n"
+            # without an explicit list a subagent gets no shell and cannot write files; a misspelt name can hang it
+            "tools:\n" + "".join(f"  - {t}\n" for t in AGY_MEMBER_TOOLS) +
+            f"subagent: true\nmainAgent: false\n---\n\n<!-- {NOTE} Source: .claude/agents/{m['name']}.md -->\n\n" + body + "\n")
+
+    hook = (Path(__file__).resolve().parent / "dashboard_hook.py").as_posix()
+    # hooks.json has no place for a comment, so the marker rides along as an argument the script ignores
+    handler = {"type": "command", "command": f'python "{hook}" --host agy --note "{MARK}"', "timeout": 10}
+    group: dict = {"SessionStart": [handler], "PreInvocation": [handler], "Stop": [handler],
+                   "PreToolUse": [{"matcher": "", "hooks": [handler]}], "PostToolUse": [{"matcher": "", "hooks": [handler]}]}
+    files[".agents/hooks.json"] = json.dumps(
+        {"research-dashboard": group}, ensure_ascii=False, indent=2) + "\n"
+
+    for c in cmds:
+        body = c["body"].replace("CLAUDE.md", "AGENTS.md").replace("GPT 和 Gemini", "GPT 和 Claude")
+        body = body.replace("$ARGUMENTS", "（用户调用这个 skill 时附带的话；没有就当作空）")
+        desc = c["description"].replace("GPT 和 Gemini", "GPT 和 Claude")
+        files[f".agents/skills/{c['name']}/SKILL.md"] = (
+            f"---\nname: {c['name']}\ndescription: {json.dumps(desc, ensure_ascii=False)}\n---\n\n"
+            f"<!-- {NOTE} Source: .claude/commands/{c['name']}.md -->\n\n"
+            + (f"用法：`/{c['name']} {c['hint']}`\n\n" if c["hint"] else "") + body + "\n")
+
+    copies = {name: src for name, src in portable_skills(cfg, notes).items()
+              if f".agents/skills/{name}/SKILL.md" not in files}
+    notes.append("启动方式：在项目文件夹里打开终端运行 agy。第一次要信任这个文件夹，面板的记录钩子和自定义队员才会加载；然后输入 /kickoff。")
+    return files, copies, notes
+
+
+GENERATORS = {"claude": lambda cfg: ({}, {}, []), "codex": codex_files, "agy": agy_files}
 # every place a generated file can be, for any lead: used to clean up after switching away
-PLACES = ["AGENTS.md", ".codex/hooks.json", ".codex/config.toml", ".codex/agents/*.toml", ".agents/skills/*/SKILL.md"]
+PLACES = ["AGENTS.md", ".codex/hooks.json", ".codex/config.toml", ".codex/agents/*.toml", ".agents/skills/*/SKILL.md",
+          ".agents/hooks.json", ".agents/agents/*.md"]
 
 
 # ---------------------------------------------------------------- writing
@@ -287,7 +370,7 @@ def apply(lead: str | None = None, dry_run: bool = False) -> dict:
                     parent.rmdir()
                     parent = parent.parent
     if not dry_run:  # the folders above may now be empty
-        for folder in (ROOT / ".agents" / "skills", ROOT / ".agents"):
+        for folder in (ROOT / ".agents" / "skills", ROOT / ".agents" / "agents", ROOT / ".agents"):
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
     if result["skipped"]:

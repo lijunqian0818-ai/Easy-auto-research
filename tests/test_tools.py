@@ -83,7 +83,7 @@ class TeamConfig(Sandbox):
         self.assertFalse(team_config.reviewer_enabled("gpt"))
 
     def test_bad_settings_are_rejected_and_nothing_is_written(self):
-        for bad in ({"lead": "nobody"}, {"lead": "agy"}, {"reviewers": {"gpt": "yes"}}, {"devices": {"BAD ID": True}},
+        for bad in ({"lead": "nobody"}, {"lead": 3}, {"reviewers": {"gpt": "yes"}}, {"devices": {"BAD ID": True}},
                     {"skills": {"equipped": ["../../etc/passwd"]}}, {"skills": {"equipped": "sympy"}}, [1, 2]):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 team_config.save(bad)
@@ -101,6 +101,9 @@ class TeamConfig(Sandbox):
         self.assertEqual(set(team_config.independent_reviewers(cfg)), {"gemini", "claude"})
         cfg["reviewers"]["gemini"] = False
         self.assertEqual(team_config.independent_reviewers(cfg), ["claude"])
+        cfg = team_config.defaults()
+        cfg["lead"] = "agy"
+        self.assertEqual(set(team_config.independent_reviewers(cfg)), {"gpt", "claude"})
         for lead, meta in team_config.LEADS.items():  # the lead's working partner must be independent of it
             self.assertNotEqual(team_config.REVIEWERS[meta["partner"]]["family"], meta["family"], lead)
 
@@ -152,6 +155,27 @@ class Adapt(Sandbox):
             text = (self.tmp / ".agents" / "skills" / cmd / "SKILL.md").read_text(encoding="utf-8")
             self.assertTrue(text.startswith(f"---\nname: {cmd}\n"))
             self.assertNotIn("$ARGUMENTS", text)
+
+    def test_antigravity_files_are_valid(self):
+        result = adapt.apply("agy")
+        self.assertFalse(result["skipped"])
+        self.assertIn("--reviewer claude", (self.tmp / "AGENTS.md").read_text(encoding="utf-8"))
+        hooks = json.loads((self.tmp / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+        group = hooks["research-dashboard"]
+        self.assertEqual(set(group), {"SessionStart", "PreInvocation", "Stop", "PreToolUse", "PostToolUse"})
+        self.assertIn("--host agy", group["Stop"][0]["command"])
+        self.assertEqual(group["PreToolUse"][0]["matcher"], "")
+        for name in ("literature-scout", "researcher", "writer"):
+            text = (self.tmp / ".agents" / "agents" / f"{name}.md").read_text(encoding="utf-8")
+            meta, body = adapt.split_frontmatter(text)
+            self.assertEqual(meta["name"], name)
+            self.assertIn("  - run_command\n", text)
+            self.assertTrue(body.strip())
+        self.assertTrue((self.tmp / ".agents" / "skills" / "kickoff" / "SKILL.md").is_file())
+        adapt.apply("codex")  # switching between two non-Claude leads leaves only the new one's files
+        self.assertFalse((self.tmp / ".agents" / "hooks.json").exists())
+        self.assertFalse((self.tmp / ".agents" / "agents").exists())
+        self.assertTrue((self.tmp / ".codex" / "hooks.json").exists())
 
     def test_switching_back_removes_everything_generated(self):
         adapt.apply("codex")
@@ -282,6 +306,41 @@ class Hook(Sandbox):
         self.assertEqual(end["lead"]["state"], "waiting")
         self.assertTrue(all(e.get("host") == "codex" for e in self.events()))
         self.assertNotIn("encrypted", dashboard_hook.LOG.read_text(encoding="utf-8"))
+
+    def test_antigravity_events_as_seen_from_agy_cli(self):
+        """Shapes captured from a real Antigravity CLI 1.6.1 run: no subagent start/stop events, camelCase."""
+        root, sub = "root-1", "sub-1"
+        lead = {"conversationId": root, "rootConversationId": root, "modelName": "m"}
+        member = {"conversationId": sub, "rootConversationId": root, "modelName": "m"}
+        spawn = {"id": "call_1", "name": "invoke_subagent",
+                 "args": {"Prompt": "secret task text", "Role": "检索论文", "TypeName": "literature-scout"}}
+        self.fire({**lead, "hookEventName": "SessionStart"}, "agy")
+        self.fire({**lead, "hookEventName": "PreInvocation", "invocationNum": 0}, "agy")
+        self.fire({**lead, "hookEventName": "PreToolUse", "toolCall": spawn, "stepIdx": 2}, "agy")
+        self.fire({**lead, "hookEventName": "PostToolUse", "toolCall": spawn, "result": "Created…", "error": ""}, "agy")
+        self.fire({**member, "hookEventName": "SessionStart"}, "agy")
+        self.fire({**lead, "hookEventName": "Stop", "fullyIdle": False, "terminationReason": "NO_TOOL_CALL"}, "agy")
+        self.fire({**member, "hookEventName": "PreToolUse", "stepIdx": 2,
+                   "toolCall": {"id": "c2", "name": "run_command", "args": {"CommandLine": "python tools/search_resources.py arxiv x", "toolSummary": "搜索 arXiv"}}}, "agy")
+        mid = dashboard.build_activity(time.time())
+        self.assertEqual([(t["member"], t["description"], t["status"]) for t in mid["items"]], [("literature-scout", "检索论文", "running")])
+        self.assertEqual(mid["items"][0]["last_action"], {"tool": "Bash", "target": "搜索 arXiv", "ts": mid["items"][0]["last_action"]["ts"]})
+        self.assertNotEqual(mid["lead"]["state"], "waiting", "the lead is waiting for its subagent, not for the user")
+        self.fire({**member, "hookEventName": "PreToolUse", "toolCall": {"id": "c3", "name": "send_message", "args": {"Recipient": root, "Message": "找到 12 篇"}}}, "agy")
+        self.fire({**member, "hookEventName": "Stop", "fullyIdle": True}, "agy")
+        self.fire({**lead, "hookEventName": "PreInvocation", "invocationNum": 1}, "agy")
+        self.fire({**lead, "hookEventName": "Stop", "fullyIdle": True}, "agy")
+        end = dashboard.build_activity(time.time())
+        self.assertEqual((end["items"][0]["status"], end["items"][0]["result"]), ("done", "找到 12 篇"))
+        self.assertEqual(end["lead"]["state"], "waiting")
+        self.assertNotIn("secret task text", "".join(e.get("description", "") for e in self.events()))
+
+    def test_antigravity_can_start_several_subagents_in_one_call(self):
+        call = {"id": "c", "name": "invoke_subagent", "args": {"Subagents": [
+            {"Prompt": "a", "Role": "证明定理 1", "TypeName": "researcher"}, {"Prompt": "b", "Role": "写引言", "TypeName": "writer"}]}}
+        self.fire({"conversationId": "r", "rootConversationId": "r", "hookEventName": "PreToolUse", "toolCall": call}, "agy")
+        items = dashboard.build_activity(time.time())["items"]
+        self.assertEqual({(t["member"], t["description"]) for t in items}, {("researcher", "证明定理 1"), ("writer", "写引言")})
 
     def test_codex_patch_and_permission_request(self):
         patch = "*** Begin Patch\n*** Update File: STATUS.md\n@@\n-a\n+b\n*** Add File: x.md\n+hi\n*** End Patch"

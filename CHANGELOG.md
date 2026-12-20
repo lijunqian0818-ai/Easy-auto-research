@@ -9,6 +9,13 @@
 - 组长可以切换为 GPT（Codex）：新增 `tools/adapt.py`，以 `CLAUDE.md` 和 `.claude/` 为唯一源头生成 Codex 用的文件。
   已实测：规则加载、skill 可见、自定义队员可派出、面板能记录 Codex 的活动。未实测：一次完整的研究阶段，以及 Claude 命令行审稿。
 - 以 Apache-2.0 许可证公开发布。
+- 组长可以切换为 Gemini（Antigravity）。已实测（Antigravity CLI 1.6.1）：规则加载、skill 可见、自定义队员可派出并能运行命令、面板能记录它的活动。未实测：一次完整的研究阶段。
+- 装备栏对非 Claude 组长生效：装备的个人 skill 和项目 skill 会复制到 `.agents/skills/`。
+- 审稿人的模型和推理强度可以在面板"阵容"页选，存在 `team.json` 的 `reviewer_options`。
+- 面板"总览"页增加"开始之前"检查清单。
+- 新增 `tools/new_project.py`（建一个只带流程的新项目）、`start_dashboard.sh`、自动化测试和 CI。
+- `team.json` 不再进仓库，第一次使用时按默认值创建；`STATUS.md` 恢复为未开始的模板。
+- 文档和配置里去掉了只属于某一台电脑的内容（账号可用的模型、登录状态、系统环境）；组长模型的选择移到 `.claude/settings.local.json`。
 
 ## 2026-11-30
 - 建立研究团队框架：团队规则、三个队员、快捷命令、外部审稿、搜索与下载工具、面板。
