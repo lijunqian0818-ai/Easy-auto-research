@@ -160,11 +160,18 @@ def workflow_files(source: Path | None = None, files: list[str] | None = None, f
 
 def plugin_version(source: Path | None = None) -> str:
     """The version of a plugin's copy of the workflow, as Claude Code names its cache folder
-    (.../cache/<marketplace>/<plugin>/<version>: a commit, shortened, or a version number). "" when
-    `source` has a .git folder (its commit says more) or its name does not look like a version."""
+    (.../cache/<marketplace>/<plugin>/<version>: a commit, shortened, or a version number), or the
+    version in its .release file (the desktop app's copy). "" when `source` has a .git folder (its
+    commit says more) or neither looks like a version."""
     root = Path(source) if source is not None else ROOT
     if os.path.lexists(root / ".git"):
         return ""
+    try:  # the desktop app's copy says its version in .release (written when the app is built)
+        release = (root / ".release").read_text(encoding="utf-8").strip()
+        if _VERSION.fullmatch(release):
+            return release
+    except (OSError, UnicodeDecodeError):
+        pass
     name = root.name
     return name if _VERSION.fullmatch(name) else ""
 

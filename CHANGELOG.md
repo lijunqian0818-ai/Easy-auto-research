@@ -3,6 +3,7 @@
 这个文件记录这套流程本身（面板、工具、规则）的变化。某一个研究项目的决定写在 `STATUS.md` 的"决策记录"里。
 
 ## 2026-12-20
+- 桌面 app 和安装包（`app/`）：Windows 的 `.exe` 安装程序（不需要管理员权限）和 macOS 的 `.dmg`（Apple 芯片和 Intel 各一个），由 GitHub Actions（`.github/workflows/release.yml`）在打版本标签时自动构建并发布到 Releases。app 会检查 Python、Git 和 Claude Code，缺哪个就在用户点"安装"后打开一个看得见的窗口，从官方来源安装（winget、Claude 官方安装脚本、Apple 命令行工具、Homebrew）。它还能新建项目并写下想法、列出用户的项目，并打开面板、Claude Code（可直接运行 `/kickoff`）或文件夹；用 app 自带的新版流程更新项目时先预览。页面只在 127.0.0.1 上、用随机端口和随机口令，别的网页不能让它做任何事。新项目记录 app 的版本（`.release`）。
 - 可以作为 Claude Code 插件安装：`/plugin marketplace add lijunqian0818-ai/Easy-auto-research`，`/plugin install easy-research@easy-auto-research`，再用 `/easy-research:new` 建项目、`/easy-research:update` 更新。新增 `tools/update.py`：只替换流程文件，研究内容不动；用户改过的文件保留，新版本放在旁边的 `.new`；更新前自动存档。新建的项目记录装的是哪个版本（`.workflow.json`，含插件版本）。`/easy-research:update` 和 GitHub 上最新发布的版本比较（连不上时退回插件副本），最后提示用户更新插件本身（`/plugin` → Installed → Update now，再 `/reload-plugins`）。上次保留下来的文件，之后可以用 `--overwrite` 换成新版本。`new_project.py`、`update.py` 新增 `--lang zh|en`；流程文件里写着本机个人文件夹路径时，不建项目、不更新。新建的项目不再带 `tests/` 和 `.github/`。README 补充：Windows 上插件路线需要 Git、桌面版怎么装、`/reload-plugins`；使用说明补充：不用插件的老项目第一次怎么更新。
 - 面板新增"成果"页（`tools/board.py`，内容存在 `BOARD.json`）：一句话现状、思路、继续 / 谨慎 / 不建议的判断和可行性、风险、按阶段排列的阶段性成果、用量；走不通的思路折叠保留并写明原因。规则要求组长在进入阶段、到关卡、思路走通或走不通时更新；到关卡先把阶段标成 🚦，再运行 `board.py check`（会指出过时的建议、一句话现状和思路），再汇报。
 - 用量统计（`tools/ledger.py`）：从本机 Claude Code、Codex、Antigravity 的会话记录里数这个项目用了多少 token、子 agent 跑了多久、外部审稿几次、实验多少小时，按阶段列在成果页；不换算成钱。每轮结束时（Stop 钩子）记下阶段的开始时间，面板不开也能按阶段分；`ledger.py show` 在没统计过或统计已超过 5 分钟时先统计一次。

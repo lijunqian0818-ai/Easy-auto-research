@@ -32,7 +32,19 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 
 ## 怎么开始
 
-**推荐：作为 Claude Code 插件安装（不用懂 GitHub）。** 在 Claude Code 里依次输入：
+**最简单：下载安装包（不用懂终端）。** 到 [Releases 页面](https://github.com/lijunqian0818-ai/Easy-auto-research/releases/latest) 下载：
+
+- **Windows**：`EasyAutoResearch-Setup-<版本>.exe`，双击安装（不需要管理员权限），装好后桌面和开始菜单里会有 **Easy Auto Research**。安装包没有付费签名，第一次运行时 Windows 可能提示"Windows 已保护你的电脑"：点 **更多信息** → **仍要运行**。
+- **macOS**：Apple 芯片（M1 及以后）下载 `EasyAutoResearch-<版本>-macos-arm64.dmg`，Intel 芯片下载 `-macos-intel.dmg`（不确定的话：点左上角苹果菜单 → **关于本机**，看"芯片"或"处理器"）。打开后把 app 拖进"应用程序"。安装包没有付费签名，第一次打开时 macOS 会拒绝打开（点 **完成**）；然后打开 **系统设置** → **隐私与安全性**，往下找到"安全性"，点 **仍要打开**，输入电脑密码，再点一次 **仍要打开**。之后就能正常打开了。
+
+打开 app 后：
+
+1. **准备工作**：app 会检查这台电脑有没有 Python、Git 和 Claude Code。缺哪个就点 **安装**：它会打开一个窗口，从官方来源安装（Windows 用 winget 和 Claude 官方安装脚本，macOS 用 Apple 的命令行工具、Homebrew 和 Claude 官方安装脚本），你能看到每一步，需要同意的条款也在那个窗口里由你确认。装完点 **重新检查**。
+2. **新建研究项目**：写个名字、选个位置，可以顺手写下想法，点 **创建项目**。
+3. 写了想法的话，点 **开始研究**：会打开 Claude Code 并替你输入 `/kickoff`。没写想法的话，点 **在 Claude Code 中打开**，先写好 `00_idea/idea.md`（面板里也能写），再输入 `/kickoff`。第一次打开 Claude Code 要登录，并确认信任这个文件夹。Claude Code 需要付费的 Claude 订阅（如 Pro、Max）或 Console（API）账号，免费账号不能用。也可以用 Claude 桌面版，在 Code 里打开这个项目文件夹。
+4. 以后在 **我的项目** 里随时 **打开面板**、**在 Claude Code 中打开**、**打开文件夹**；新版 app 自带新版流程，点 **更新流程** 会先预览，再把项目里的规则和工具换成新的，研究内容不动。
+
+**也可以作为 Claude Code 插件安装（不用懂 GitHub）。** 在 Claude Code 里依次输入：
 
 ```
 /plugin marketplace add lijunqian0818-ai/Easy-auto-research

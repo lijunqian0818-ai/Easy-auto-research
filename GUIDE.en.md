@@ -11,6 +11,13 @@ Your role is the **advisor**: you decide at five gates and leave the rest of the
 
 Open the dashboard (see "The team dashboard"). "Before you start" at the top of the Overview page tells you what is ready and what still needs attention. Each item is explained below.
 
+> **The desktop app makes this easiest.** Download the installer from the [Releases page](https://github.com/lijunqian0818-ai/Easy-auto-research/releases/latest) (`.exe` for Windows, `.dmg` for macOS) and open **Easy Auto Research**:
+> - "Before you start" checks for Python, Git and Claude Code. Click "Install" for a missing one: a window opens and installs it from its official source, so you can watch every step, and you confirm any terms there yourself.
+> - "New research project" makes the project folder and can take down your idea.
+> - Under "My projects", each project has buttons to open its dashboard, open it in Claude Code, open its folder, or update its workflow.
+>
+> The app never signs in to anything for you: the first time Claude Code opens, you sign in yourself on the official page. Claude Code needs a paid Claude plan (such as Pro or Max) or a Console (API) account; the free plan does not include it. For macOS there is one installer for Apple silicon and one for Intel: pick the one for your Mac. The installers are not paid-signed, so the first launch shows a one-time system warning; see the README for what to click. The app keeps its own settings (only the list of projects and the language) in its own folder: `%APPDATA%\EasyAutoResearch` on Windows, `~/Library/Application Support/EasyAutoResearch` on macOS.
+
 ### 1. The lead: Claude Code
 Install [Claude Code](https://claude.com/claude-code) (desktop app or command line) and open this project folder with it. Which model the lead uses, and at what effort, is chosen in Claude Code's own model menu. When quota runs short you can switch to another model at any time and carry on; progress is kept in `STATUS.md`.
 

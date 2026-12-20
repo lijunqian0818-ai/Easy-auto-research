@@ -30,7 +30,19 @@ A multi-agent research workflow. One model leads a small team (a literature scou
 
 ## Getting started
 
-**Recommended: install it as a Claude Code plugin (no GitHub knowledge needed).** In Claude Code, type:
+**Easiest: download the installer (no terminal needed).** From the [Releases page](https://github.com/lijunqian0818-ai/Easy-auto-research/releases/latest), download:
+
+- **Windows**: `EasyAutoResearch-Setup-<version>.exe`, double-click to install (no administrator rights needed). **Easy Auto Research** then appears on the desktop and in the Start menu. The installer is not paid-signed, so the first time Windows may say "Windows protected your PC": click **More info** → **Run anyway**.
+- **macOS**: on Apple silicon (M1 and later) download `EasyAutoResearch-<version>-macos-arm64.dmg`; on an Intel Mac, `-macos-intel.dmg` (not sure? Apple menu → **About This Mac**, look at "Chip" or "Processor"). Open it and drag the app into Applications. The app is not paid-signed, so the first time macOS refuses to open it (click **Done**). Then open **System Settings** → **Privacy & Security**, scroll down to Security, click **Open Anyway**, enter your Mac password, and click **Open Anyway** again. After that it opens normally.
+
+In the app:
+
+1. **Before you start**: the app checks whether this computer has Python, Git and Claude Code. For a missing one, click **Install**: a window opens and installs it from its official source (winget and Claude's official install script on Windows; Apple's command line tools, Homebrew and Claude's official install script on macOS). You can watch every step, and any terms are confirmed by you in that window. Then click **Check again**.
+2. **New research project**: give it a name and a place, optionally write down your idea, and click **Create project**.
+3. If you wrote an idea, click **Start the research**: Claude Code opens and `/kickoff` is typed for you. If not, click **Open in Claude Code**, write `00_idea/idea.md` first (the dashboard can edit it too), then type `/kickoff`. The first time, Claude Code asks you to sign in and to trust the folder. Claude Code needs a paid Claude plan (such as Pro or Max) or a Console (API) account; the free plan does not include it. You can also use the Claude desktop app: open the project folder in its Code tab.
+4. Later, under **My projects**, use **Open dashboard**, **Open in Claude Code** and **Open folder** at any time. A newer app carries a newer workflow: **Update workflow** shows a preview, then replaces the project's rules and tools and leaves your research alone.
+
+**Or install it as a Claude Code plugin (no GitHub knowledge needed).** In Claude Code, type:
 
 ```
 /plugin marketplace add lijunqian0818-ai/Easy-auto-research

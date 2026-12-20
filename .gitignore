@@ -53,3 +53,6 @@ resources/skills_inbox/
 # 成果板损坏时留的备份和写入中的临时文件
 BOARD.json.bad*
 .BOARD.json.*.tmp
+
+# The desktop app's build output (python app/build.py)
+app/build/
