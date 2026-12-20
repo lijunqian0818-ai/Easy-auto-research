@@ -45,6 +45,7 @@ Before each piece of work, read `team.json` together with `STATUS.md` (if the fi
 - Every assignment states: which files to read, which files to produce, and what counts as done. A subagent starts cold and knows nothing of what happened before.
 - A subagent returns only a short summary (within 300 Chinese characters, about 200 English words); the detail is in the files. Read the files when you need the detail.
 - Make small changes yourself (a line or two of text, updating STATUS.md); do not send a subagent.
+- **Save points.** Before reporting at each gate and before each rework, run `python tools/savepoint.py save "<label>" --kind gate` (`rework` for a rework). To go back, first show the user the changes that `restore <id>` lists, and add `--yes` only after the user agrees. An experiment longer than 10 minutes must be resumable (`tools/ckpt.py`); when starting work, look at `python tools/savepoint.py runs` first: continue interrupted units that belong to the current plan by running the same command again instead of starting over, and report failed or obsolete ones to the user.
 
 ---
 
@@ -258,9 +259,10 @@ theory/           problem setup, theorems, proofs (checks/ holds the numerical v
 experiments/      PLAN.md, RESULTS.md, src/ (code), results/ (raw data), figures/
 paper/            main.tex, appendices, references.bib, claims.md, outline.md
 reviews/          summaries of the review comments (numbered by round); discussions/ records of the discussions with GPT, raw/ original answers, outbox/ waiting for the user to send by hand, inbox/ answers the user pasted back
-tools/            ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), inventory.py (detects this computer's model command-line tools, compute devices and installed skills), team_config.py (reads and writes team.json), adapt.py (generates rule and settings files for another lead), dashboard.py / dashboard.html / dashboard_hook.py (the dashboard)
+tools/            ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), inventory.py (detects this computer's model command-line tools, compute devices and installed skills), team_config.py (reads and writes team.json), adapt.py (generates rule and settings files for another lead), savepoint.py (project save points and going back, view of experiment runs), ckpt.py (resumable experiments), dashboard.py / dashboard.html / dashboard_hook.py (the dashboard)
 team.json         team settings: the lead, outside reviewers on/off, equipped skills, enabled devices (the user changes it on the dashboard; read-only for the lead)
 .dashboard/       the dashboard's activity record (generated automatically; do not edit by hand)
+.savepoints/      project save points (one zip each, generated automatically)
 STATUS.md         current progress + decision log (updated with every piece of work)
 ```
 

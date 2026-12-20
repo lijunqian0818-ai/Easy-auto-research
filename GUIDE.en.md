@@ -82,6 +82,33 @@ Three things differ from having Claude as the lead:
 
 For both of these leads only the individual mechanisms have been tested (reading the rules, sending out team members, recording on the dashboard); neither has yet run a complete research stage.
 
+### Save points: continue after a break, go back after a mistake
+
+The workflow has three layers of save points, all automatic.
+
+| Save point | When it is saved | After a break or a mistake |
+|---|---|---|
+| Inside an experiment run | Every experiment saves its state every 10 minutes (model, optimizer, random numbers, step) | Run the same command again; it continues from the latest save |
+| Each "seed × configuration" | Recorded as each one finishes | A rerun skips the finished ones and only does the rest |
+| The whole project | The lead saves one before reporting at each gate and before each rework; you can also click "Save now" on the dashboard's Save points page at any time | Go back to any save point |
+
+**Seeing progress and save points:** the dashboard's Save points page, or run `python tools/savepoint.py runs` (experiment runs) and `python tools/savepoint.py list` (project save points). After a restart, a used-up quota or a dropped session, tell the lead "continue"; it first looks at which experiments were interrupted and then continues from where they were saved.
+
+**Going back to a save point:** tell the lead "go back to the save point before gate 1", or run it yourself:
+
+```bash
+python tools/savepoint.py restore <save point id>          # only lists the files that would change; touches nothing
+python tools/savepoint.py restore <save point id> --yes    # really restores
+```
+
+Before restoring, the current state is saved automatically, so a restore can itself be undone. A restore only puts files back to their saved content and **never deletes a file**. Three kinds of files are left alone by default and are only restored when named with `--only`: this computer's settings (`team.json`, `.claude/`), the workflow's own files (`CLAUDE.md`, `tools/`, `tests/`), and the run records of experiments (each experiment unit's `state.json`, `metrics.jsonl`, `result.json`). The last kind is left alone because a save point holds no model checkpoints, so putting only the records back would no longer match the checkpoints on disk; to redo an experiment, run it again under a new experiment name. An experiment that is running is never changed by a restore.
+
+**A few notes:**
+- Each save point is an ordinary zip file in `.savepoints/`; you can open it by double-clicking.
+- Save points leave out large files: the virtual environment, downloaded code and models, raw data, checkpoint folders, paper PDFs, weight or array files over 1 MB (`.pt`, `.npz` and the like), and any file over 20 MB. Individual files that were skipped are listed when the save point is made.
+- Save points live inside the project folder, so they **do not protect against the whole folder being deleted or a disk failure**. For important moments add `--to` to keep a second copy on a synced or external drive: `python tools/savepoint.py save "before submission" --to D:/backup`.
+- When there are many, clean up with `python tools/savepoint.py prune --keep 20 --yes` (without `--yes` it only lists what would be removed; gate save points are never removed).
+
 ### The team dashboard
 
 The dashboard is a web page that shows live what the team is doing and lets you edit `idea.md` directly.
@@ -101,18 +128,19 @@ The dashboard is a web page that shows live what the team is doing and lets you 
 | Recently changed files | Which files the team has just written |
 | My idea | Edit `00_idea/idea.md` directly; "Save" or Ctrl+S writes the file |
 
-All of that is on the Overview page. Three more pages at the top decide how the team is set up:
+All of that is on the Overview page. Four more pages at the top decide how the team is set up and show the save points:
 
 | Page | What you can do |
 |---|---|
 | Line-up | Choose the lead (Claude, GPT/Codex or Gemini/Antigravity); switch outside reviewers on or off, and choose each reviewer's model. A model from the lead's own family is automatically not a reviewer |
 | Skills | Choose skills like an equipment bar: the 12 slots on top are equipped, the bag below holds every skill installed on this computer. Click "Equip" / "Take off", or drag |
+| Save points | See how far each experiment has run and whether it was interrupted; see the project save points and click "Save now" |
 | Devices | See this computer's CPU, memory and GPU, plus two cloud options, Colab and Hugging Face Jobs; switch on the ones experiments may use |
 
-Changes on these three pages are saved at once to `team.json` in the project and **apply the next time the lead starts work** (the round in progress is not affected). Switching a reviewer off is strict: calls to it are refused from then on. Skills and devices are rules written for the lead; it follows them, but nothing enforces them technically yet.
+Changes on the Line-up, Skills and Devices pages are saved at once to `team.json` in the project and **apply the next time the lead starts work** (the round in progress is not affected). Switching a reviewer off is strict: calls to it are refused from then on. Skills and devices are rules written for the lead; it follows them, but nothing enforces them technically yet.
 
 **A few notes:**
-- The dashboard refreshes every 2 seconds. It runs only on your own computer and does not go online. The only files it can change are `00_idea/idea.md` and `team.json`.
+- The dashboard refreshes every 2 seconds. It runs only on your own computer and does not go online. The only files it can change are `00_idea/idea.md` and `team.json`; it can also create a save point in `.savepoints/`.
 - After changing the dashboard's code or updating the project, close the terminal window and start the dashboard again to get the new page.
 - The dashboard does not record what you type to Claude, nor the contents of files; it only records "who is using which tool on which file". The record is in the `.dashboard/` folder and can be deleted at any time.
 - If Claude changes `idea.md` while you are editing it on the dashboard, the dashboard reports the conflict and lets you choose which version to keep.
@@ -160,7 +188,8 @@ theory/                  theorems and proofs
 experiments/             experiment code, results, figures
 paper/                   the paper (LaTeX)
 reviews/                 review comments from GPT / Gemini / ARS (outbox/ for you to paste to Gemini, inbox/ for Gemini's answers)
-tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead)
+tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead), savepoint.py (project save points), ckpt.py (resumable experiments)
+.savepoints/             project save points, one zip each (generated automatically)
 team.json                team settings: language, outside reviewers on/off, equipped skills, enabled devices (changed on the dashboard; created the first time the dashboard opens)
 CHANGELOG.md             changes to the workflow itself
 启动面板.bat             double-click to open the dashboard (Windows)

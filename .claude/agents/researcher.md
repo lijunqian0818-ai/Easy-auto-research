@@ -29,8 +29,17 @@ tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
 ## 任务 C：实现与运行实验
 1. 代码放 `experiments/src/`，依赖写进 `experiments/requirements.txt`；使用虚拟环境 `experiments/.venv`。
 2. 先跑**冒烟测试**（极小规模，几分钟内完成），确认无误再跑完整实验。可能超过 10 分钟的任务放后台运行。
-3. 原始结果（json / csv、日志）存 `experiments/results/`，图存 `experiments/figures/`（同时保存 .pdf 和 .png）。
-4. 写 `experiments/RESULTS.md`：结果表（均值±标准差）、图、与理论预测是否一致、**所有失败或反常的结果**、可复现命令。
+3. **可能超过 10 分钟的实验必须能续跑。** 照 `experiments/src/_template/run.py` 的写法用 `tools/ckpt.py`：
+   - 每个"种子 × 配置"是一个单元，用 `sweep()` 列出；跑完的单元重跑时自动跳过。
+   - 单元内用 `run.maybe_save(step, state)` 定时保存（默认每 10 分钟；模型、优化器、随机数状态、步数都要存），开头用 `run.resume()` 接上。
+   - 随机种子按单元固定（`seed_everything(seed)`），不要按进程固定，否则续跑的结果不可复现。
+   - 冒烟测试要包含一次"中途停掉再跑同一条命令"，确认能接上、结果和不中断时一致。
+   - 中断后**重跑同一条命令**即可，不要删结果目录。改了配置就换一个单元名或实验名，不要和旧结果混在一起。续跑过的单元在 `RESULTS.md` 里注明。
+   - 记录指标时带上 `step=`，读结果用 `run.metrics()`（它会去掉中断那一次多记的行），不要直接读 `metrics.jsonl`。
+   - 一个实验算跑完，以重跑它的命令后提示"没有要做的了"为准：还没开始的单元在进度里看不到。
+   - 进度随时可看：`python tools/savepoint.py runs`（面板"存档"页也有）。
+4. 原始结果（json / csv、日志）存 `experiments/results/`，图存 `experiments/figures/`（同时保存 .pdf 和 .png）。
+5. 写 `experiments/RESULTS.md`：结果表（均值±标准差）、图、与理论预测是否一致、**所有失败或反常的结果**、可复现命令。
 
 ## 任务 D：写附录
 把 `theory/proofs.md` 整理成 `paper/appendix_proofs.tex`（完整证明），把实验设置整理成 `paper/appendix_experiments.tex`（超参数、硬件、数据集与许可证、可复现命令）。不改动 `paper/main.tex`。

@@ -178,6 +178,18 @@
   .filters { display: flex; gap: 4px; flex-wrap: wrap; }
   .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 
+  /* save points */
+  .runs { display: grid; gap: 8px; }
+  .run { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--surface-2); min-width: 0; }
+  .run.attn { border-color: var(--warn); background: var(--surface); }
+  .run .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .run .name { font-weight: 600; overflow-wrap: anywhere; }
+  .bar { height: 6px; border-radius: 3px; background: var(--idle-bg); margin: 7px 0 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .run .cmd { margin-top: 5px; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+  td .cmdline { user-select: all; overflow-wrap: anywhere; }
+  #savelabel { min-width: 240px; }
+
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; border-radius: 8px;
            background: var(--text); color: var(--bg); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
   #toast.show { opacity: 1; }
@@ -200,6 +212,7 @@
     <button role="tab" data-tab="overview" aria-selected="true" data-t>总览</button>
     <button role="tab" data-tab="team" aria-selected="false" data-t>阵容</button>
     <button role="tab" data-tab="gear" aria-selected="false"><span data-t>装备</span><span class="n" id="gearcount"></span></button>
+    <button role="tab" data-tab="saves" aria-selected="false"><span data-t>存档</span><span class="n" id="savecount"></span></button>
     <button role="tab" data-tab="devices" aria-selected="false"><span data-t>设备</span><span class="n" id="devcount"></span></button>
   </nav>
 
@@ -237,6 +250,27 @@
         <input type="search" id="bagsearch" data-t-placeholder="搜索名称或说明" data-t-label="搜索 skill">
       </div>
       <div class="grid" id="bag"></div>
+    </section>
+  </div>
+
+  <div id="page-saves" hidden>
+    <section>
+      <div class="secbar"><h2 data-t>实验运行</h2><span class="sub" id="runsum"></span></div>
+      <p class="help" data-t>每个实验会定时保存自己的状态。中断了不用从头再来：重跑同一条命令，或者对组长说"接着跑"，它会从最近一次保存继续。</p>
+      <div class="runs" id="runs"></div>
+    </section>
+    <section>
+      <div class="secbar"><h2 data-t>项目存档</h2><span class="spacer"></span>
+        <input type="search" id="savelabel" maxlength="60" data-t-placeholder="给这份存档起个名字（可不填）" data-t-label="存档的名字">
+        <button class="small primary" id="savenow" data-t>现在存一份</button></div>
+      <p class="help" data-t>组长在每个关卡汇报前、每次返工前会自动存一份。每份存档是 <code>.savepoints/</code> 里的一个 zip 文件，不含虚拟环境、下载的模型和数据、模型权重等大文件。恢复会改动很多文件，所以这里只给出命令：先运行它看会改什么，确认后在末尾加上 <code>--yes</code>；也可以直接对组长说"回到某某存档"。恢复前会自动把当前状态再存一份，并且不删除任何文件。</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th data-t>时间</th><th data-t>名字</th><th data-t>类型</th><th data-t>当时的阶段</th><th data-t>大小</th><th data-t>回到这里</th></tr></thead>
+          <tbody id="saves"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="savesempty" hidden data-t>还没有存档。点右上角的"现在存一份"，或者等团队到第一个关卡时自动生成。</div>
     </section>
   </div>
 
@@ -527,7 +561,7 @@ async function loadReady() {
 }
 
 // ---- pages ----
-const TABS = ["overview", "team", "gear", "devices"];
+const TABS = ["overview", "team", "gear", "saves", "devices"];
 function show(tab) {
   if (!TABS.includes(tab)) tab = "overview";
   for (const name of TABS) $("page-" + name).hidden = name !== tab;
@@ -727,13 +761,70 @@ async function change(mutate, done) {
 const equip = id => change(c => { if (!c.skills.equipped.includes(id) && c.skills.equipped.length < conf.slots) c.skills.equipped.push(id); });
 const unequip = id => change(c => { c.skills.equipped = c.skills.equipped.filter(x => x !== id); });
 
+// ---- save points: experiment runs that can be continued, and snapshots of the whole project ----
+const RUN = { done: STATUS.done, running: STATUS.running, failed: STATUS.failed,
+              interrupted: ["warn", '<span class="ico">⏸</span>', "已中断，可以接着跑"] };
+const KIND = { manual: "手动", gate: "关卡", rework: "返工前", "pre-restore": "恢复前" };
+const mb = bytes => (bytes / 1048576 < 0.1 ? "<0.1" : (bytes / 1048576).toFixed(1)) + " MB";
+let savesBusy = false, runsHtml = "", savesHtml = "";
+function renderSaves(d) {
+  const now = d.now, attn = d.runs.filter(r => r.status === "interrupted" || r.status === "failed").length;
+  $("savecount").textContent = d.savepoints.length + (attn ? " · ⏸" + attn : "");
+  $("runsum").textContent = d.runs.length ? t("{done} / {n} 个已完成", { done: d.runs.filter(r => r.status === "done").length, n: d.runs.length })
+    + (attn ? t("，{n} 个需要接着跑", { n: attn }) : "") : "";
+  // leave the lists alone while the user is selecting a command in them to copy
+  const sel = getSelection(), selecting = sel && !sel.isCollapsed && $("page-saves").contains(sel.anchorNode);
+  const runs = d.runs.map(r => {
+    const stuck = r.status === "interrupted" || r.status === "failed";
+    const progress = r.total ? `${r.step} / ${r.total} (${Math.round(r.percent ?? 100 * r.step / r.total)}%)` : t("第 {n} 步", { n: r.step ?? 0 });
+    return `<div class="run ${stuck ? "attn" : ""}">
+      <div class="top"><span class="name">${esc(r.exp)} / ${esc(r.unit)}</span><span class="spacer"></span>
+        <span class="meta">${esc(progress)} · ${t("已保存 {n} 次", { n: r.checkpoints ?? 0 })} · ${ago(r.updated, now)}</span>${chip(RUN[r.status] || STATUS.idle)}</div>
+      ${r.total ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, r.percent ?? 100 * r.step / r.total))}%"></i></div>` : ""}
+      ${r.error ? `<div class="cmd">${t("出错：")}${esc(r.error)}</div>` : ""}
+      ${stuck && r.command ? `<div class="cmd">${t("接着跑：")}<code class="cmdline">${esc(r.command)}</code></div>` : ""}
+    </div>`;
+  }).join("") || `<div class="empty">${t("还没有实验运行。阶段 3 开始跑实验后，这里会显示每个实验跑到哪一步。")}</div>`;
+  $("savesempty").hidden = d.savepoints.length > 0;
+  const py = d.python || "python";
+  const saves = d.savepoints.map(s => `<tr><td class="t">${day(s.created)}${clock(s.created)}</td>
+      <td>${esc(s.label && s.label !== s.kind ? s.label : "—")}</td><td>${esc(t(KIND[s.kind] || s.kind))}</td><td>${esc(s.stage || "")}</td>
+      <td class="d">${mb(s.bytes || 0)} · ${t("{n} 个文件", { n: s.n_files ?? 0 })}</td>
+      <td><code class="cmdline">${esc(py)} tools/savepoint.py restore ${esc(s.id)}</code></td></tr>`).join("");
+  if (selecting) return;
+  if (runs !== runsHtml) $("runs").innerHTML = runsHtml = runs;
+  if (saves !== savesHtml) $("saves").innerHTML = savesHtml = saves;
+}
+async function loadSaves() {
+  if (savesBusy || document.visibilityState === "hidden") return;  // one request at a time, none for a tab nobody is looking at
+  savesBusy = true;
+  try {
+    const lang = LANG, d = await (await fetch(api("/api/savepoints"), { cache: "no-store" })).json();
+    if (lang === LANG && d.savepoints) renderSaves(d);
+  } catch (e) {}
+  savesBusy = false;
+}
+$("savenow").addEventListener("click", async () => {
+  $("savenow").disabled = true;
+  try {
+    const r = await fetch(api("/api/savepoint"), { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" },
+                                                   body: JSON.stringify({ label: $("savelabel").value }) });
+    const d = await r.json();
+    const left = r.ok ? d.saved.skipped : [];
+    toast(!r.ok ? t("没有存档：") + (d.error || r.status)
+      : t("已存档：{n} 个文件", { n: d.saved.n_files }) + (left.length ? t("。有 {n} 个文件没有存进去（太大或被占用）：", { n: left.length }) + left.slice(0, 3).join("、") : ""), !r.ok || left.length > 0);
+    if (r.ok) { $("savelabel").value = ""; if (d.savepoints) renderSaves(d); }
+  } catch (e) { toast(t("没有存档：面板服务没有响应"), true); }
+  $("savenow").disabled = false;
+});
+
 // switch the page now; everything the server sends is fetched again in the new language
 function setLang(lang) {
   LANG = lang === "en" ? "en" : "zh";
   try { localStorage.setItem("lang", LANG); } catch (e) {}
   applyLang();
   ideaState();
-  tick(true); loadConf(); loadInv(false); loadReady();
+  tick(true); loadConf(); loadInv(false); loadReady(); loadSaves();
 }
 $("lang").addEventListener("click", async () => {
   const next = LANG === "en" ? "zh" : "en";
@@ -786,7 +877,8 @@ async function start() {
   try { EN = (await (await fetch("/api/i18n", { cache: "no-store" })).json()).en || {}; } catch (e) {}
   applyLang();
   show(location.hash.slice(1));
-  loadConf(); loadInv(false); loadReady();
+  loadConf(); loadInv(false); loadReady(); loadSaves();
+  setInterval(loadSaves, 5000);
   setInterval(loadConf, 5000);
   setInterval(loadReady, 15000);
   loadIdea().catch(() => ideaState(t("读不到 idea.md")));

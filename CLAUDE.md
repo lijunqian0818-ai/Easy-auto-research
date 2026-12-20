@@ -43,6 +43,7 @@
 - 每次派任务都写清：要读哪些文件、要产出哪些文件、做到什么算完成。子 agent 是冷启动的，不知道之前发生过什么。
 - 子 agent 只返回 300 字以内的总结，细节都在文件里；你需要细节时再去读文件。
 - 小改动（改一两处文字、更新 STATUS.md）你自己做，不必派子 agent。
+- **保存点。** 每个关卡汇报前、每次返工前，运行 `python tools/savepoint.py save "<说明>" --kind gate`（返工用 `rework`）。要回退时先给用户看 `restore <id>` 列出的改动，用户同意后再加 `--yes`。超过 10 分钟的实验必须能续跑（`tools/ckpt.py`）；开工时先看 `python tools/savepoint.py runs`：属于当前方案的中断单元重跑同一条命令接上，不从头重跑；失败或已作废的报告给用户。
 
 ---
 
@@ -256,9 +257,10 @@ theory/           问题设定、定理、证明（checks/ 放数值验证脚本
 experiments/      PLAN.md, RESULTS.md, src/（代码）, results/（原始数据）, figures/
 paper/            main.tex, 附录, references.bib, claims.md, outline.md
 reviews/          审查意见汇总（按轮次编号）；discussions/ 和 GPT 的讨论记录，raw/ 原始回答，outbox/ 待用户手动发送，inbox/ 用户贴回的回答
-tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机的模型命令行、算力设备、已装 skill）、team_config.py（读写 team.json）、adapt.py（为别的组长生成规则和配置文件）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
+tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机的模型命令行、算力设备、已装 skill）、team_config.py（读写 team.json）、adapt.py（为别的组长生成规则和配置文件）、savepoint.py（项目存档与回退、查看实验运行）、ckpt.py（实验断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
 team.json         团队配置：组长、外部审稿人开关、装备的 skill、启用的设备（用户在面板里改，组长只读）
 .dashboard/       面板的活动记录（自动生成，不要手动改）
+.savepoints/      项目存档（每个是一个 zip，自动生成）
 STATUS.md         当前进度 + 决策记录（每次工作都要更新）
 ```
 

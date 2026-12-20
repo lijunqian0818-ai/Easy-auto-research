@@ -7,12 +7,14 @@ Start it from the project root (or double-click 启动面板.bat):
 
 It shows which stage the project is in, what the lead and each subagent are doing,
 calls to the outside reviewers, things waiting for you, and lets you edit 00_idea/idea.md.
-Three more pages let you choose the line-up (lead and outside reviewers), equip skills,
-and switch compute devices on or off.
+More pages let you choose the line-up (lead and outside reviewers), equip skills, switch
+compute devices on or off, and see the save points (experiment runs that can be continued,
+and snapshots of the whole project made by tools/savepoint.py).
 
 The page only talks to this computer (127.0.0.1). The only files it can change are
 00_idea/idea.md and team.json (the team's settings, see tools/team_config.py); choosing
-another lead also runs tools/adapt.py, which writes that lead's generated files.
+another lead also runs tools/adapt.py, which writes that lead's generated files. It can
+also add a save point (one zip in .savepoints/); it never restores one.
 Activity comes from .dashboard/events.jsonl, written by tools/dashboard_hook.py and
 tools/ask_reviewer.py. What the computer has comes from tools/inventory.py.
 """
@@ -31,6 +33,7 @@ from pathlib import Path
 import adapt
 import i18n
 import inventory
+import savepoint
 import team_config
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -394,6 +397,16 @@ def config_payload() -> dict:
             "independent": team_config.independent_reviewers(cfg)}
 
 
+def saves_payload() -> dict:
+    """Experiment runs that can be continued, and the save points of the whole project."""
+    saves = [dict(s) for s in savepoint.list_savepoints()[:100]]  # copies: the list may come from savepoint's cache
+    for s in saves:
+        s["stage"] = str(s.get("stage") or "").replace("`", "")  # as parse_status() shows it
+    runs = [{k: v for k, v in r.items() if k not in ("last_metrics", "argv")} for r in savepoint.runs()[:200]]
+    # strict(): a diverged run records NaN, which a browser refuses to read as JSON
+    return savepoint.strict({"now": time.time(), "python": savepoint.python_name(), "runs": runs, "savepoints": saves})
+
+
 def idea_payload() -> dict:
     if IDEA.is_file():
         return {"content": IDEA.read_text(encoding="utf-8", errors="replace"), "mtime": IDEA.stat().st_mtime}
@@ -444,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"en": i18n.UI})
         elif path == "/api/config":
             self.send_json(config_payload())
+        elif path == "/api/savepoints":
+            self.send_json(saves_payload())
         elif path == "/api/readiness":
             self.send_json(readiness())
         elif path == "/api/inventory":
@@ -457,11 +472,20 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local_only() or self.headers.get("X-Dashboard") != "1":
             return self.send_json({"error": "forbidden"}, 403)
         path = self.path.split("?")[0]
-        if path not in ("/api/idea", "/api/config"):
+        if path not in ("/api/idea", "/api/config", "/api/savepoint"):
             return self.send_json({"error": "not found"}, 404)
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > 1_000_000:
             return self.send_json({"error": "内容为空或超过 1 MB"}, 400)
+        if path == "/api/savepoint":  # the only thing it can do is add one zip to .savepoints/; restoring is not offered here
+            try:
+                label = json.loads(self.rfile.read(length).decode("utf-8")).get("label", "")
+                assert isinstance(label, str)
+                saved = savepoint.save(label.strip()[:60], kind="manual")
+            except Exception as e:
+                return self.send_json({"error": f"{type(e).__name__}: {e}"}, 400)
+            return self.send_json({"ok": True, "saved": {"id": saved["id"], "n_files": len(saved["files"]),
+                                                       "skipped": [x["path"] for x in saved.get("skipped_files", [])]}, **saves_payload()})
         if path == "/api/config":
             old = team_config.load()
             before = old["lead"]
@@ -469,6 +493,8 @@ class Handler(BaseHTTPRequestHandler):
                 cfg, _ = team_config.save(json.loads(self.rfile.read(length).decode("utf-8")))
             except ValueError as e:  # bad JSON, or settings that are not allowed
                 return self.send_json({"error": str(e) or "bad request", **config_payload()}, 400)
+            except OSError as e:  # the file could not be written (locked, disk full): say so instead of dropping the request
+                return self.send_json({"error": f"{type(e).__name__}: {e}", **config_payload()}, 500)
             switched = None
             try:
                 if cfg["lead"] != before:  # write the new lead's files, remove the old lead's
@@ -490,7 +516,7 @@ class Handler(BaseHTTPRequestHandler):
         IDEA.parent.mkdir(parents=True, exist_ok=True)
         tmp = IDEA.with_suffix(".md.tmp")
         tmp.write_text(content, encoding="utf-8", newline="\n")
-        tmp.replace(IDEA)
+        team_config.replace(tmp, IDEA)
         self.send_json({"ok": True, "mtime": IDEA.stat().st_mtime})
 
 

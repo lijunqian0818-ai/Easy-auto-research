@@ -80,6 +80,28 @@ UI = {
     "（没有说明）": "(no description)",
     "装备栏已满": "All slots are full", "卸下": "Take off",
     "没有符合条件的 skill。": "No skill matches.",
+    # save points page
+    "存档": "Save points", "实验运行": "Experiment runs", "项目存档": "Project save points",
+    "每个实验会定时保存自己的状态。中断了不用从头再来：重跑同一条命令，或者对组长说\"接着跑\"，它会从最近一次保存继续。":
+        "Every experiment saves its own state at intervals. After an interruption there is no need to start over: run the same command again, or tell the lead \"continue\", and it carries on from the latest save.",
+    "给这份存档起个名字（可不填）": "Name this save point (optional)", "存档的名字": "Name of the save point",
+    "现在存一份": "Save now",
+    "组长在每个关卡汇报前、每次返工前会自动存一份。每份存档是 <code>.savepoints/</code> 里的一个 zip 文件，不含虚拟环境、下载的模型和数据、模型权重等大文件。恢复会改动很多文件，所以这里只给出命令：先运行它看会改什么，确认后在末尾加上 <code>--yes</code>；也可以直接对组长说\"回到某某存档\"。恢复前会自动把当前状态再存一份，并且不删除任何文件。":
+        "The lead saves one before reporting at each gate and before each rework. Each save point is a zip file in <code>.savepoints/</code>, without large files such as the virtual environment, downloaded models and data, or model weights. Restoring changes many files, so only the command is given here: run it to see what would change, then add <code>--yes</code> at the end to go ahead; or simply tell the lead \"go back to save point X\". Before a restore the current state is saved again automatically, and no file is ever deleted.",
+    "时间": "Time", "名字": "Name", "类型": "Kind", "当时的阶段": "Stage at the time", "大小": "Size", "回到这里": "Go back here",
+    "还没有存档。点右上角的\"现在存一份\"，或者等团队到第一个关卡时自动生成。":
+        "No save points yet. Click \"Save now\" at the top right, or wait for the team to make one at the first gate.",
+    "已中断，可以接着跑": "Interrupted, can continue",
+    "手动": "Manual", "关卡": "Gate", "返工前": "Before rework", "恢复前": "Before restore",
+    "{done} / {n} 个已完成": "{done} / {n} done", "，{n} 个需要接着跑": ", to continue: {n}",
+    "第 {n} 步": "step {n}", "已保存 {n} 次": "saves: {n}",
+    "出错：": "Error: ", "接着跑：": "To continue: ",
+    "还没有实验运行。阶段 3 开始跑实验后，这里会显示每个实验跑到哪一步。":
+        "No experiment runs yet. Once experiments start in stage 3, this shows how far each one has got.",
+    "{n} 个文件": "files: {n}",
+    "已存档：{n} 个文件": "Saved: {n} files",
+    "。有 {n} 个文件没有存进去（太大或被占用）：": ". Files left out (too large or in use): {n}: ", "、": ", ", "没有存档：": "Not saved: ",
+    "没有存档：面板服务没有响应": "Not saved: the dashboard server is not responding",
     # devices page
     "算力设备": "Compute devices", "重新探测": "Scan again",
     "实验方案只会用到已启用的设备。停用 GPU 后，团队会把实验规模控制在其余设备能跑的范围内。":
@@ -240,6 +262,7 @@ EXACT = {
 
 PATTERNS = [(re.compile(p, re.S), t) for p, t in [
     (r"组长（(.+)）", "Lead ({1})"),
+    (r"恢复 (.+) 之前", "Before restoring {1}"),
     (r"组长：(.+)", "Lead: {1}"),
     (r"讨论：(.*)", "Discussion: {1}"),
     (r"独立推导：(.*)", "Independent derivation: {1}"),

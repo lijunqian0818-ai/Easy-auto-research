@@ -20,7 +20,7 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 # the workflow itself: copied as it is
 FILES = ["CLAUDE.md", "README.md", "README.en.md", "CLAUDE.en.md", "GUIDE.en.md", "使用说明.md", "CHANGELOG.md", "LICENSE", ".gitignore", ".gitattributes",
          "启动面板.bat", "start_dashboard.sh", ".claude/settings.json", ".claude/launch.json"]
-FOLDERS = [".claude/agents", ".claude/commands", "tools", "tests", ".github"]
+FOLDERS = [".claude/agents", ".claude/commands", "tools", "tests", ".github", "experiments/src/_template"]
 # where the research goes: created empty
 EMPTY = ["literature/pdfs", "literature/external", "theory/checks", "experiments/src", "experiments/results",
          "experiments/figures", "paper", "reviews/raw", "reviews/discussions", "reviews/outbox", "reviews/inbox"]

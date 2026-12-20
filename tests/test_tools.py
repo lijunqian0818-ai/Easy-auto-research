@@ -19,10 +19,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 import adapt  # noqa: E402
+import ckpt  # noqa: E402
 import dashboard  # noqa: E402
 import dashboard_hook  # noqa: E402
 import i18n  # noqa: E402
 import inventory  # noqa: E402
+import savepoint  # noqa: E402
 import team_config  # noqa: E402
 
 
@@ -39,13 +41,16 @@ class Sandbox(unittest.TestCase):
                        (adapt, "ROOT", adapt.ROOT), (dashboard, "ROOT", dashboard.ROOT),
                        (dashboard, "EVENTS", dashboard.EVENTS), (dashboard_hook, "LOG", dashboard_hook.LOG),
                        (dashboard_hook, "LOG_DIR", dashboard_hook.LOG_DIR), (dashboard_hook, "ROOT", dashboard_hook.ROOT)]
+        self._saved += [(savepoint, "ROOT", savepoint.ROOT), (ckpt, "ROOT", ckpt.ROOT)]
         team_config.PATH, team_config.ROOT = self.tmp / "team.json", self.tmp
+        savepoint.ROOT = ckpt.ROOT = self.tmp
         adapt.ROOT = dashboard.ROOT = dashboard_hook.ROOT = self.tmp
         dashboard_hook.LOG_DIR = self.tmp / ".dashboard"
         dashboard_hook.LOG = dashboard.EVENTS = self.tmp / ".dashboard" / "events.jsonl"
         self._argv, self._stdin = sys.argv, sys.stdin
 
     def tearDown(self):
+        ckpt._release_all()
         for module, name, value in self._saved:
             setattr(module, name, value)
         sys.argv, sys.stdin = self._argv, self._stdin
@@ -89,6 +94,21 @@ class TeamConfig(Sandbox):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 team_config.save(bad)
         self.assertFalse(team_config.PATH.exists())
+
+    def test_save_waits_for_a_file_that_is_briefly_locked(self):
+        real, calls = Path.replace, []
+
+        def flaky(self, target):
+            calls.append(target)
+            if len(calls) < 3:
+                raise PermissionError(5, "Access is denied")
+            return real(self, target)
+
+        Path.replace = flaky
+        self.addCleanup(setattr, Path, "replace", real)
+        team_config.save({**team_config.defaults(), "language": "en"})
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(team_config.load()["language"], "en")
 
     def test_equipped_is_capped_and_deduplicated(self):
         cfg, problems = team_config.clean({"skills": {"equipped": [f"s{i}" for i in range(20)] + ["s1"]}})
@@ -416,6 +436,47 @@ class Dashboard(Sandbox):
         json.dumps(state)
 
 
+class SavePoints(Sandbox):
+    def test_page_data_shows_runs_and_save_points(self):
+        with ckpt.Run("demo", "a", {"lr": 0.1}, total=10) as run:
+            run.resume()
+            run.save(5, {"x": 1.0})
+            live = dashboard.saves_payload()
+            self.assertEqual([(r["unit"], r["status"], r["step"], r["checkpoints"]) for r in live["runs"]], [("a", "running", 5, 1)])
+        ckpt._release_all()  # the process "dies" without finishing: nobody holds the unit any more
+        self.assertEqual(dashboard.saves_payload()["runs"][0]["status"], "interrupted")
+        with ckpt.Run("demo", "a", {"lr": 0.1}, total=10) as run:
+            self.assertEqual(run.resume()["step"], 5)
+            run.finish({"loss": 0.0})
+        self.assertEqual(dashboard.saves_payload()["runs"][0]["status"], "done")
+
+        saved = savepoint.save("before gate 1", kind="gate")
+        page = dashboard.saves_payload()
+        self.assertEqual([(s["id"], s["kind"]) for s in page["savepoints"]], [(saved["id"], "gate")])
+        self.assertNotIn("files", page["savepoints"][0], "file lists are too long to send every few seconds")
+        json.dumps(page, allow_nan=False)
+
+    def test_a_diverged_run_does_not_break_the_page(self):
+        with ckpt.Run("demo", "nan", {"lr": 9.0}, total=3) as run:
+            run.resume()
+            run.log(step=1, loss=float("nan"))
+            run.save(1, {"x": float("inf")})
+        page = dashboard.saves_payload()
+        json.dumps(page, allow_nan=False)
+        self.assertNotIn("last_metrics", page["runs"][0])
+        self.assertIn(page["python"], ("python", "python3"))
+
+    def test_is_running_cannot_tell_without_a_lock_file(self):
+        (self.tmp / "nothing").mkdir()
+        self.assertIsNone(ckpt.is_running(self.tmp / "nothing"))
+
+    def test_rules_and_ignore_file_mention_the_tools(self):
+        rules = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("python tools/savepoint.py save", rules)
+        self.assertIn(".savepoints/", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+        self.assertIn("tools/ckpt.py", (ROOT / ".claude" / "agents" / "researcher.md").read_text(encoding="utf-8"))
+
+
 class English(Sandbox):
     def chinese(self, obj, key=""):
         """Every string in a translated payload that still has Chinese in it."""
@@ -454,7 +515,8 @@ class English(Sandbox):
             team_config.save({**team_config.defaults(), "lead": lead, "reviewers": {"gpt": False, "gemini": False, "claude": False}})
             notes = adapt.apply(lead)["notes"]
             for name, payload in (("state", dashboard.build_state()), ("readiness", dashboard.readiness()),
-                                  ("config", dashboard.config_payload()), ("inventory", full), ("notes", notes)):
+                                  ("config", dashboard.config_payload()), ("inventory", full), ("notes", notes),
+                                  ("saves", dashboard.saves_payload())):
                 self.assertEqual(self.chinese(i18n.translate(payload)), [], f"{lead} {name}")
 
     def test_text_we_did_not_write_is_left_alone(self):

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import sys
 from pathlib import Path
 
@@ -150,6 +151,19 @@ def load() -> dict:
     return clean(data)[0]
 
 
+def replace(tmp: Path, target: Path) -> None:
+    """Move a finished temp file into place. On Windows this fails while another program (a reader, a virus
+    scanner, a sync client) has the target open for a moment, so try a few times before giving up."""
+    for attempt in range(8):
+        try:
+            tmp.replace(target)
+            return
+        except PermissionError:
+            if attempt == 7:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
 def save(data: object) -> tuple[dict, list[str]]:
     """Write the settings. Raises ValueError (and writes nothing) if anything in them is wrong."""
     cfg, problems = clean(data)
@@ -157,7 +171,7 @@ def save(data: object) -> tuple[dict, list[str]]:
         raise ValueError("；".join(problems))
     tmp = PATH.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({"_说明": NOTE, **cfg}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    tmp.replace(PATH)
+    replace(tmp, PATH)
     return cfg, problems
 
 
