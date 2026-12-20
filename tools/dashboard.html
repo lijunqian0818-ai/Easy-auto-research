@@ -132,6 +132,9 @@
   .card .note { color: var(--text-2); font-size: 12.5px; margin-top: 6px; overflow-wrap: anywhere; }
   .card .act { margin-top: 10px; }
   button.small { padding: 3px 10px; font-size: 12.5px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+  .opts select { font: inherit; max-width: 190px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--line);
+                 background: var(--bg); color: var(--text); }
 
   .switch { flex: none; position: relative; width: 38px; height: 22px; padding: 0; border-radius: 999px;
             background: var(--idle-bg); border: 1px solid var(--line); }
@@ -506,6 +509,17 @@ const toggle = (act, id, on, label, disabled) =>
   `<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}" data-id="${esc(id)}"${disabled ? " disabled" : ""}></button>`;
 const provider = key => inv ? inv.providers.find(p => p.key === key) : null;
 
+function reviewerOptions(key, p) {
+  const opt = conf.config.reviewer_options[key] || {}, models = (p && p.models) || [];
+  const list = models.includes(opt.model) || !opt.model ? models : [opt.model, ...models];
+  let html = `<div class="opts"><label>模型 <select data-opt="model" data-id="${esc(key)}">
+      <option value="">自动（由 ${esc(conf.reviewers[key].via)} 决定）</option>
+      ${list.map(m => `<option value="${esc(m)}"${m === opt.model ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></label>`;
+  if ("effort" in opt) html += `<label>推理强度 <select data-opt="effort" data-id="${esc(key)}">
+      ${conf.efforts.map(e => `<option value="${e}"${e === opt.effort ? " selected" : ""}>${e}</option>`).join("")}</select></label>`;
+  return html + "</div>";
+}
+
 function renderTeam() {
   const c = conf.config, leadFamily = conf.leads[c.lead].family;
   $("leads").innerHTML = Object.entries(conf.leads).map(([key, L]) => {
@@ -542,6 +556,7 @@ function renderTeam() {
       <div class="role">通过 ${esc(R.via)}</div>
       <div class="meta">${p ? esc(p.status) : "正在探测…"}</div>
       ${on ? "" : `<div class="note">停用后，团队对它的调用会被直接拒绝，也不会生成手动粘贴的请求。</div>`}
+      ${on && !same ? reviewerOptions(key, p) : ""}
     </div>`;
   }).join("");
 
@@ -660,6 +675,10 @@ document.addEventListener("click", async e => {
   else if (act === "equip") equip(id);
   else if (act === "unequip") unequip(id);
   else if (act === "filter") { bagFilter = id; renderSettings(); }
+});
+document.addEventListener("change", e => {
+  const el = e.target.closest("select[data-opt]");
+  if (el) change(c => { c.reviewer_options[el.dataset.id][el.dataset.opt] = el.value; });
 });
 $("bagsearch").addEventListener("input", e => { bagQuery = e.target.value; renderSettings(); });
 $("rescan").addEventListener("click", async () => {

@@ -104,6 +104,20 @@ class TeamConfig(Sandbox):
         for lead, meta in team_config.LEADS.items():  # the lead's working partner must be independent of it
             self.assertNotEqual(team_config.REVIEWERS[meta["partner"]]["family"], meta["family"], lead)
 
+    def test_reviewer_options(self):
+        cfg = team_config.defaults()
+        self.assertEqual(cfg["reviewer_options"]["gpt"], {"model": "", "effort": "low"})
+        cfg["reviewer_options"]["gpt"] = {"model": "gpt-6-astra", "effort": "high"}
+        cfg["reviewer_options"]["gemini"] = {"model": "gemini-helium-high"}
+        team_config.save(cfg)
+        self.assertEqual(team_config.reviewer_options("gpt"), {"model": "gpt-6-astra", "effort": "high"})
+        self.assertEqual(team_config.reviewer_options("gemini"), {"model": "gemini-helium-high"})
+        for bad in ({"gpt": {"effort": "extreme"}}, {"gpt": {"model": "x; rm -rf /"}}, {"gpt": {"model": 5}}, {"nobody": {}}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                team_config.save({"reviewer_options": bad})
+        old = team_config.defaults(); del old["reviewer_options"]  # a settings file from before this option existed
+        self.assertEqual(team_config.clean(old)[0]["reviewer_options"], team_config.defaults()["reviewer_options"])
+
     def test_device_enabled(self):
         cfg = team_config.defaults()
         gpu = {"id": "local-gpu-0", "available": True, "default_on": True}

@@ -40,8 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TIMEOUT_S = 1800  # 30 minutes per review
-GPT_MODEL = "gpt-6-astra"  # default Codex model (the user's choice); override with --model
-GPT_EFFORT = "low"         # default Codex reasoning effort; override with --effort
+GPT_EFFORT = "low"  # reasoning effort for GPT when neither --effort nor team.json says otherwise
 REVIEWER_KEYS = ["gpt", "gemini", "claude"]
 APPS = {"gpt": "ChatGPT", "gemini": "Gemini", "claude": "Claude"}
 
@@ -162,9 +161,11 @@ def ask_gpt(prompt: str, model: str | None, effort: str | None = None) -> tuple[
     with tempfile.TemporaryDirectory() as tmp:
         out_file = Path(tmp) / "last.md"
         cmd = [exe, "exec", "--skip-git-repo-check", "-s", "read-only", "-o", str(out_file)]
-        model, effort = model or GPT_MODEL, effort or GPT_EFFORT
-        cmd += ["-m", model, "-c", f'model_reasoning_effort="{effort}"']
-        print(f"[gpt via codex, model: {model}, effort: {effort}]", file=sys.stderr)
+        effort = effort or GPT_EFFORT
+        if model:  # otherwise Codex uses the model set in its own configuration
+            cmd += ["-m", model]
+        cmd += ["-c", f'model_reasoning_effort="{effort}"']
+        print(f"[gpt via codex, model: {model or 'codex default'}, effort: {effort}]", file=sys.stderr)
         cmd.append("-")  # read the prompt from stdin
         code, out, err = run(cmd, prompt)
         if out_file.is_file() and out_file.read_text(encoding="utf-8", errors="replace").strip():
@@ -236,6 +237,15 @@ def reviewer_enabled(key: str) -> bool:
         return True
 
 
+def reviewer_options(key: str) -> dict:
+    """The model (and for GPT the effort) the user chose for this reviewer in team.json; {} if unreadable."""
+    try:
+        import team_config
+        return team_config.reviewer_options(key)
+    except Exception:
+        return {}
+
+
 def lead_info() -> tuple[str, str]:
     """(key, display name) of the lead in team.json; Claude if that cannot be read."""
     try:
@@ -266,13 +276,14 @@ def check() -> int:
     codex = find("codex")
     print(f"GPT    (codex): {'found: ' + codex if codex else 'NOT INSTALLED'}")
     if codex:
-        print(f"                default model: {GPT_MODEL}, reasoning effort: {GPT_EFFORT}")
+        opt = reviewer_options("gpt")
+        print(f"                model: {opt.get('model') or 'codex default'}, reasoning effort: {opt.get('effort') or GPT_EFFORT}")
         code, out, err = run([codex, "login", "status"], None)
         print(f"                {(out or err).strip().splitlines()[0] if (out or err).strip() else 'unknown login state'}")
     agy = find("agy")
     print(f"Gemini (agy):   {'found: ' + agy if agy else 'NOT INSTALLED'}")
     if agy:
-        print(f"                model that will be used: {best_agy_model(agy) or 'unknown (not logged in?)'}")
+        print(f"                model that will be used: {reviewer_options('gemini').get('model') or best_agy_model(agy) or 'unknown (not logged in?)'}")
     gem = find("gemini")
     has_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
     print(f"Gemini (gemini CLI + API key): {'usable' if gem and has_key else 'not usable (no API key set)'}")
@@ -293,8 +304,8 @@ def main() -> int:
     ap.add_argument("--task", choices=sorted(TASKS), default="custom")
     ap.add_argument("--file", action="append", default=[], help="file to review (repeatable), relative to project root")
     ap.add_argument("--instructions", default="", help="extra instructions, or the full instructions for --task custom")
-    ap.add_argument("--model", default=None, help="model name to pass through to the CLI (optional)")
-    ap.add_argument("--effort", default=None, help="GPT reasoning effort: low / medium / high / xhigh (default: low)")
+    ap.add_argument("--model", default=None, help="model name to pass to the CLI (default: the one chosen in team.json, else the CLI's own)")
+    ap.add_argument("--effort", default=None, help="GPT reasoning effort: low / medium / high / xhigh / max / ultra (default: team.json, else low)")
     ap.add_argument("--thread", default=None, help="--task discuss: name of the discussion (kept in reviews/discussions/<name>.md)")
     ap.add_argument("--message", default="", help="--task discuss: what the lead says in this round")
     ap.add_argument("--manual", action="store_true", help="skip the CLI and only write the outbox file")
@@ -351,6 +362,9 @@ def main() -> int:
     subject = thread_path.stem if thread_path is not None else Path(args.file[0]).stem
     name = f"{args.task}_{subject}_{args.reviewer}_{stamp}"
 
+    chosen = reviewer_options(args.reviewer)
+    args.model = args.model or chosen.get("model") or None
+    args.effort = args.effort or chosen.get("effort") or None
     ok, text = (False, "manual mode requested")
     if not args.manual:
         note_for_dashboard("ReviewerStart", run_id=name, reviewer=args.reviewer, task_kind=args.task, files=args.file)

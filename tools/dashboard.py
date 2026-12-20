@@ -320,7 +320,7 @@ def build_state() -> dict:
 def config_payload() -> dict:
     cfg = team_config.load()
     return {"config": cfg, "mtime": team_config.mtime(), "slots": team_config.SLOTS,
-            "leads": team_config.LEADS, "reviewers": team_config.REVIEWERS,
+            "leads": team_config.LEADS, "reviewers": team_config.REVIEWERS, "efforts": team_config.EFFORTS,
             "independent": team_config.independent_reviewers(cfg)}
 
 

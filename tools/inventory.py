@@ -72,6 +72,12 @@ def _codex() -> dict:
         first = out.splitlines()[0].strip() if out else ""
         low = first.lower()
         info["ready"] = code == 0 and "logged in" in low and "not logged in" not in low
+        try:  # the model list Codex keeps for its own picker
+            cache = json.loads((Path.home() / ".codex" / "models_cache.json").read_text(encoding="utf-8"))
+            info["models"] = [str(m["slug"]) for m in cache.get("models", [])
+                              if isinstance(m, dict) and m.get("slug") and m.get("visibility") == "list"][:30]
+        except (OSError, ValueError, TypeError, AttributeError):
+            info["models"] = []
         info["status"] = "已登录" if info["ready"] else "已安装，未登录（在终端运行 codex 登录）"
     return info
 

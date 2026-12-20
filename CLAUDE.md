@@ -212,14 +212,14 @@ python tools/ask_reviewer.py --reviewer gemini --task proof --file theory/proofs
 # --task 可选：novelty / proof / plan / paper / derive / discuss / custom（custom 需配 --instructions "..."）
 python tools/ask_reviewer.py --reviewer gpt --task derive --file theory/setup.md --file theory/theorems.md   # 独立推导，不要附 proofs.md
 python tools/ask_reviewer.py --reviewer gpt --task discuss --thread theorem-design --message "本轮要说的话" --file theory/setup.md
-# --effort low|medium|high|xhigh 可临时调高 GPT 的推理强度（默认 low）
+# --model / --effort 可临时覆盖用户在面板里为这位审稿人选的模型和推理强度
 # --file 可重复，一次发送多个文件
 ```
 
 - 脚本把文件内容和内置的审稿指令发给外部模型（只读，对方不能改文件），回答存入 `reviews/raw/` 并打印出来。
 - GPT 和 Gemini 两条命令**同时在后台运行**（单次可能要几分钟到二十分钟）。
-- **GPT**：经 Codex CLI 调用，默认 **GPT-6 Astra（`gpt-6-astra`），推理强度 low**（用户指定）。不要自行调高；确有必要时在关卡向用户建议。
-- **Gemini**：经 Antigravity CLI（`agy`）调用，脚本自动选最强的 Gemini 模型；当前账号只有 **Gemini 3.8 Flash (High)**，没有 Pro / Deep Think。`agy` 里列出的 Claude 模型**绝不能用来审稿**（同一家族不算独立审查，脚本已排除）。
+- **GPT**：经 Codex CLI 调用。模型和推理强度由用户在面板"阵容"页选定（`team.json` 的 `reviewer_options`；没选时用 Codex 自己的默认模型、强度 low）。不要自行调高；确有必要时在关卡向用户建议。
+- **Gemini**：经 Antigravity CLI（`agy`）调用，用用户在面板里选的模型；没选时脚本从账号可用的 Gemini 模型里自动挑一个（`--check` 会显示是哪个）。`agy` 里列出的非 Gemini 模型**绝不能用来审稿**（和组长同一家族不算独立审查，脚本已排除）。
 - 退出码 0：完成。退出码 2：该模型当时无法自动调用，请求已写入 `reviews/outbox/`，不要重试，在报告里注明。退出码 4：用户在面板里停用了这位审稿人，或它和组长是同一家族，什么都没有发送，不要重试、不要绕过，在报告里注明。退出码 1：出错，如实报告。
 
 ### 和 GPT 讨论（`--task discuss`）
@@ -239,9 +239,9 @@ python tools/ask_reviewer.py --reviewer gpt --task discuss --thread theorem-desi
 - 如实转述，不淡化严重问题，不替被审者辩护。原文保留在 `reviews/raw/`，用户可以直接查看。
 
 ### Gemini 加强审查（可选的人工通道，仅关卡 2 和关卡 4）
-Flash 不是 Gemini 最强的模型。在这两个关卡汇报时，额外运行一次
+命令行里能用的不一定是 Gemini 最强的模型。在这两个关卡汇报时，额外运行一次
 `python tools/ask_reviewer.py --reviewer gemini --manual --task ... --file ...`，
-把请求写入 `reviews/outbox/`，并告诉用户：**如果愿意**，可把该文件内容粘贴到 Gemini 桌面版（最强模型 / Deep Think），把回答存成 `reviews/inbox/<同名>.md`。这一步不阻塞流程：用户放了回答就合并，没放就在报告里注明"Gemini 仅 Flash 审过"。
+把请求写入 `reviews/outbox/`，并告诉用户：**如果愿意**，可把该文件内容粘贴到 Gemini 桌面版（最强模型 / Deep Think），把回答存成 `reviews/inbox/<同名>.md`。这一步不阻塞流程：用户放了回答就合并，没放就在报告里注明 Gemini 这一路用的是哪个模型。
 
 ---
 

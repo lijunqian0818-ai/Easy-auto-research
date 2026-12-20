@@ -43,6 +43,8 @@ DEFAULT_EQUIPPED = [
 ]
 NOTE = "由面板（阵容 / 装备 / 设备三页）写入；组长每次开工时读取。手动修改也可以，格式不对的项会被忽略。"
 
+EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"]  # reasoning effort, where the reviewer's CLI has one
+_MODEL = re.compile(r"^[\w.:/()\- ]{0,80}$")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 _SKILL = re.compile(r"^[\w.-]{1,80}(:[\w.-]{1,80})?$")
 
@@ -52,6 +54,8 @@ def defaults() -> dict:
         "version": 1,
         "lead": "claude",
         "reviewers": {key: True for key in REVIEWERS},
+        # model "" = let the reviewer's own command-line tool decide; effort only applies to GPT
+        "reviewer_options": {"gpt": {"model": "", "effort": "low"}, "gemini": {"model": ""}, "claude": {"model": ""}},
         "devices": {},  # id -> on/off; a device that is not listed uses its own default
         "skills": {"equipped": list(DEFAULT_EQUIPPED)},
     }
@@ -80,6 +84,25 @@ def clean(data: object) -> tuple[dict, list[str]]:
                 problems.append(f"忽略了审稿人设置 {key!r}")
     else:
         problems.append("reviewers 应该是一个对象")
+
+    options = data.get("reviewer_options", {})
+    if isinstance(options, dict):
+        for key, opt in options.items():
+            if key not in REVIEWERS or not isinstance(opt, dict):
+                problems.append(f"忽略了审稿人选项 {key!r}")
+                continue
+            model, effort = opt.get("model", ""), opt.get("effort", out["reviewer_options"][key].get("effort", ""))
+            if isinstance(model, str) and _MODEL.match(model):
+                out["reviewer_options"][key]["model"] = model.strip()
+            else:
+                problems.append(f"{key} 的模型名不合法")
+            if "effort" in out["reviewer_options"][key]:
+                if effort in EFFORTS:
+                    out["reviewer_options"][key]["effort"] = effort
+                else:
+                    problems.append(f"{key} 的推理强度只能是 {' / '.join(EFFORTS)}")
+    else:
+        problems.append("reviewer_options 应该是一个对象")
 
     devices = data.get("devices", {})
     if isinstance(devices, dict) and len(devices) <= 64:
@@ -152,6 +175,10 @@ def independent_reviewers(cfg: dict | None = None) -> list[str]:
     cfg = cfg or load()
     family = LEADS[cfg["lead"]]["family"]
     return [k for k, r in REVIEWERS.items() if cfg["reviewers"].get(k) and r["family"] != family]
+
+
+def reviewer_options(key: str) -> dict:
+    return dict(load()["reviewer_options"].get(key, {}))
 
 
 def same_family_as_lead(key: str, cfg: dict | None = None) -> bool:
