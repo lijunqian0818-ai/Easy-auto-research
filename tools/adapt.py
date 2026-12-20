@@ -108,7 +108,7 @@ def codex_preamble(partner: str, partner_label: str, team: list[dict], cmds: lis
 |---|---|
 | “你（Claude Code 主会话）是组长” | 组长是你 |
 | 子 agent {names} | 自定义 agent {codex_names}（定义在 `.codex/agents/`）。**你不会被自动委派**：规则里写“派 ××”的地方，必须明确 spawn 对应的 agent；互不依赖的任务在同一轮里一起 spawn，等全部返回后再整合 |
-| 派子 agent 时“`description` 写成一句中文任务名” | spawn 时把 `task_name` 写成说得清任务的英文短名（小写加下划线，如 `search_papers`、`prove_theorem_1`、`run_experiment_convergence`），面板只能显示这个名字；`agent_type` 写上表里的 agent 名 |
+| 派子 agent 时“`description` 写成一句看得懂的任务名” | spawn 时把 `task_name` 写成说得清任务的英文短名（小写加下划线，如 `search_papers`、`prove_theorem_1`、`run_experiment_convergence`），面板只能显示这个名字；`agent_type` 写上表里的 agent 名 |
 | `/kickoff` `/next` `/status` `/cross-review` 等命令 | 同名 skill：{skills}（在 `.agents/skills/`） |
 | “GPT（Codex）”：合作研究者 + 外部审稿人 | 你自己就是 GPT 家族，不能审自己的产出。这个角色由 **{partner_label}** 承担：规则里每一处 `--reviewer gpt` 都改成 `--reviewer {partner}`（讨论 `discuss`、独立推导 `derive`、审稿都是），“和 GPT 讨论”读作“和 {partner_label} 讨论”。脚本会拒绝 `--reviewer gpt`（退出码 4） |
 | “Gemini” | 不变：独立审稿人，不参与讨论 |
@@ -218,7 +218,7 @@ def agy_preamble(team: list[dict], cmds: list[dict], inline: bool) -> str:
 |---|---|
 | “你（Claude Code 主会话）是组长” | 组长是你 |
 | 子 agent {names} | 同名的自定义 agent（定义在 `.agents/agents/`）。规则里写“派 ××”的地方，用 `invoke_subagent` 启动对应的 agent：`TypeName` 写 agent 名；互不依赖的任务放在同一次调用里一起启动，等全部返回后再整合 |
-| 派子 agent 时“`description` 写成一句中文任务名” | `invoke_subagent` 的 `Role` 写成一句看得懂的中文任务名（如“检索论文”“证明定理 1”），面板显示它 |
+| 派子 agent 时“`description` 写成一句看得懂的任务名” | `invoke_subagent` 的 `Role` 写成一句看得懂的任务名，用用户的语言（如“检索论文”“证明定理 1”），面板显示它 |
 | `/kickoff` `/next` `/status` `/cross-review` 等命令 | 同名 skill：{skills}（在 `.agents/skills/`） |
 | “Gemini”：不参与讨论的独立审稿人 | 你自己就是 Gemini 家族，不能审自己的产出。这个角色由 **Claude** 承担：规则里每一处 `--reviewer gemini` 都改成 `--reviewer claude`，同样**不要**把讨论记录发给它。脚本会拒绝 `--reviewer gemini`（退出码 4） |
 | “GPT（Codex）”：合作研究者 + 外部审稿人 | 不变 |

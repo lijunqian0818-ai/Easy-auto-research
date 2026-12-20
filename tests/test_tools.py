@@ -464,6 +464,16 @@ class English(Sandbox):
         self.assertEqual(i18n.text("关卡等你决定：阶段 2 理论建模 + 实验方案。在 Claude 里回复 /next 或写下返工意见。"),
                          "A gate is waiting for your decision: stage 2, Theory + experiment plan. Reply /next to the lead, or say what to redo.")
 
+    def test_translated_documents_keep_the_same_sections(self):
+        import re
+        for zh, en in (("CLAUDE.md", "CLAUDE.en.md"), ("使用说明.md", "GUIDE.en.md")):
+            a, b = ((ROOT / name).read_text(encoding="utf-8") for name in (zh, en))
+            for what, pattern in (("headings", r"^#{1,4} "), ("table rows", r"^\|"), ("code fences", r"^\s*```")):
+                self.assertEqual(len(re.findall(pattern, a, re.M)), len(re.findall(pattern, b, re.M)), f"{en}: {what}")
+            paths = [sorted({re.sub(r"<[^>]*>", "<x>", p) for p in re.findall(
+                r"`((?:tools|reviews|theory|literature|resources|experiments|paper)/[\w./*<>-]*)`", text)}) for text in (a, b)]
+            self.assertEqual(paths[0], paths[1], f"{en}: file paths")
+
     def test_language_setting(self):
         self.assertEqual(team_config.defaults()["language"], "")
         self.assertEqual(team_config.clean({"language": "en"})[0]["language"], "en")
