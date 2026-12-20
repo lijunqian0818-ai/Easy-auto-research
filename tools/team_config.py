@@ -47,6 +47,7 @@ NOTE = "由面板（阵容 / 装备 / 设备三页）写入；组长每次开工
 
 LANGUAGES = ["", "zh", "en"]  # "" = not chosen: the panel follows the browser, the lead follows the user
 EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"]  # reasoning effort, where the reviewer's CLI has one
+NOTIFY_EVENTS = ["gate", "permission", "run", "lead_error"]  # what tools/notify.py may tell the user about
 _MODEL = re.compile(r"^[\w.:/()\- ]{0,80}$")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 _SKILL = re.compile(r"^[\w.-]{1,80}(:[\w.-]{1,80})?$")
@@ -62,6 +63,11 @@ def defaults() -> dict:
         "reviewer_options": {"gpt": {"model": "", "effort": "low"}, "gemini": {"model": ""}, "claude": {"model": ""}},
         "devices": {},  # id -> on/off; a device that is not listed uses its own default
         "skills": {"equipped": list(DEFAULT_EQUIPPED)},
+        # switches for tools/notify.py; the channels' secrets are NOT here (they live in the user's home folder).
+        # quiet = [from, to] in hours of the day: phone messages wait in between (the same hour twice = never);
+        # nickname "" = a neutral name; detail = messages may name the experiment
+        "notify": {"desktop": True, "phone": True, "sound": True, "quiet": [23, 8], "nickname": "",
+                   "events": {name: True for name in NOTIFY_EVENTS}, "detail": False},
     }
 
 
@@ -139,6 +145,27 @@ def clean(data: object) -> tuple[dict, list[str]]:
         out["skills"]["equipped"] = seen
     elif equipped is not None or "skills" in data:
         problems.append("skills.equipped 应该是一个列表")
+
+    notify = data.get("notify", {})  # a team.json from before this key existed simply has the defaults
+    if isinstance(notify, dict):
+        mine = out["notify"]
+        for key, value in notify.items():
+            if key in ("desktop", "phone", "sound", "detail") and isinstance(value, bool):
+                mine[key] = value
+            elif key == "quiet" and isinstance(value, list) and len(value) == 2 and all(type(h) is int and 0 <= h <= 23 for h in value):
+                mine[key] = list(value)
+            elif key == "nickname" and isinstance(value, str) and len(value.strip()) <= 40 and not re.search(r"[\x00-\x1f\x7f]", value):
+                mine[key] = value.strip()
+            elif key == "events" and isinstance(value, dict):
+                for name, on in value.items():
+                    if name in NOTIFY_EVENTS and isinstance(on, bool):
+                        mine[key][name] = on
+                    else:
+                        problems.append(f"忽略了提醒设置 events.{name!r}")
+            else:
+                problems.append(f"忽略了提醒设置 {key!r}")
+    else:
+        problems.append("notify 应该是一个对象")
     return out, problems
 
 
@@ -146,7 +173,7 @@ def load() -> dict:
     """The settings in effect. A missing or unreadable file means the defaults."""
     try:
         data = json.loads(PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return defaults()
     return clean(data)[0]
 

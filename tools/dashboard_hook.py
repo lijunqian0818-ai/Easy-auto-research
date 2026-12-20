@@ -8,7 +8,9 @@ The script appends one compact line per event to .dashboard/events.jsonl.
 The same script serves other leads: `--host codex` says the event comes from Codex CLI,
 whose events have the same shape with a few different tool names (see `from_codex`).
 
-It only records. It never blocks or changes anything, and it always exits 0.
+It only records (and, when the lead finishes a turn, lets tools/ledger.py note a stage change and
+tools/notify.py tell you about a gate). It never blocks or changes anything, and it always exits 0.
+An empty stdin is no event and records nothing (see the hook command in .claude/settings.json).
 What it does NOT store: the text you type, file contents, or full command lines.
 """
 from __future__ import annotations
@@ -139,12 +141,16 @@ def from_agy(data: dict) -> list[dict]:
 def main() -> None:
     # read bytes and decode as UTF-8 ourselves: on Chinese Windows the default would be GBK
     raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
-    data = json.loads(raw) if raw.strip() else {}
-    if not isinstance(data, dict):
+    if not raw.strip():
+        # No event. The hook command in .claude/settings.json runs `python ...; python3 ...` so that it works in
+        # Git Bash, PowerShell and sh alike; when both exist, the first one has already read (and answered) the event.
         return
     host = sys.argv[sys.argv.index("--host") + 1] if "--host" in sys.argv[:-1] else "claude"
     if host == "agy":
         print("{}")  # Antigravity reads a JSON decision from stdout; an empty one means "carry on"
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        return
     if (LOG_DIR / "raw_capture").exists():
         # Debugging aid for adapting a new lead: while a file named .dashboard/raw_capture exists, the
         # events are also kept exactly as received, INCLUDING prompt text. Delete both files afterwards.
@@ -187,8 +193,10 @@ def record(data: dict, host: str) -> None:
     if name == "Notification":
         ev["message"] = clip(data.get("message"), 200)
         ev["kind"] = clip(data.get("notification_type"), 60)
-    if name in ("PostToolUseFailure",):
+    if name in ("PostToolUseFailure", "StopFailure"):  # StopFailure: the lead stopped on an error such as rate_limit
         ev["error"] = clip(data.get("error"), 300)
+    if name == "SessionEnd":
+        ev["reason"] = clip(data.get("reason"), 60)
 
     LOG_DIR.mkdir(exist_ok=True)
     try:
@@ -198,6 +206,32 @@ def record(data: dict, host: str) -> None:
         pass
     with LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    tell_user(ev)
+    if name == "Stop":
+        note_stage()
+
+
+def note_stage() -> None:
+    """At the end of each of the lead's turns, let tools/ledger.py note when STATUS.md moved to another stage, so
+    usage is split by stage even when the dashboard is never opened. It only compares STATUS.md with the last
+    line of a tiny file (a few milliseconds), and whatever goes wrong there is not this script's problem."""
+    try:
+        import ledger  # only here: a project without it, or one that fails to import, must still record
+        if Path(ledger.ROOT).resolve() == Path(ROOT).resolve():  # not when a test points this script elsewhere
+            ledger.mark_stage()
+    except Exception:
+        pass
+
+
+def tell_user(ev: dict) -> None:
+    """Let tools/notify.py see the event: it tells the user when a gate, a permission or an error is waiting.
+    It returns at once (anything it sends goes out from a background process), and whatever goes wrong
+    there, or a project without that file, is not this script's problem."""
+    try:
+        import notify  # only here: a hook that fails to import it must still record
+        notify.on_hook(ev)
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":

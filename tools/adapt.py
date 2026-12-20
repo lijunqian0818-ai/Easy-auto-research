@@ -81,6 +81,13 @@ def shortcuts() -> list[dict]:
     return out
 
 
+def project_hook() -> str:
+    """The project's own activity recorder. Built from ROOT, never from where this script lies: run from
+    a plugin's copy (tools/update.py does that), the hooks would record into the plugin's folder, and
+    stop working once Claude Code removes that version of the plugin."""
+    return (ROOT / "tools" / "dashboard_hook.py").as_posix()
+
+
 # ---------------------------------------------------------------- Codex
 
 def codex_agent_name(name: str) -> str:
@@ -176,7 +183,7 @@ def codex_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
             f"description = {json.dumps(m['description'], ensure_ascii=False)}\n"
             f"developer_instructions = {toml_text(body)}\n")
 
-    hook = (Path(__file__).resolve().parent / "dashboard_hook.py").as_posix()
+    hook = project_hook()
     def handler(event: str) -> dict:
         # Stop runs in the foreground: Codex drops background hooks that are still running when a session ends.
         return {"type": "command", "command": f'python "{hook}" --host codex', "async": event != "Stop", "timeout": 10}
@@ -266,7 +273,7 @@ def agy_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
             "tools:\n" + "".join(f"  - {t}\n" for t in AGY_MEMBER_TOOLS) +
             f"subagent: true\nmainAgent: false\n---\n\n<!-- {NOTE} Source: .claude/agents/{m['name']}.md -->\n\n" + body + "\n")
 
-    hook = (Path(__file__).resolve().parent / "dashboard_hook.py").as_posix()
+    hook = project_hook()
     # hooks.json has no place for a comment, so the marker rides along as an argument the script ignores
     handler = {"type": "command", "command": f'python "{hook}" --host agy --note "{MARK}"', "timeout": 10}
     group: dict = {"SessionStart": [handler], "PreInvocation": [handler], "Stop": [handler],

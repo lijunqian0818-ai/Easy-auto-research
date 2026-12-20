@@ -119,10 +119,47 @@ UI = {
     "最近改动的文件": "Recently changed files",
     "我的想法": "My idea",
     "放弃修改": "Discard changes", "保存 (Ctrl+S)": "Save (Ctrl+S)",
-    "这个文件刚刚在磁盘上被改过（可能是 Claude 或你在别处改的），和你这里的修改冲突。":
-        "This file was just changed on disk (by the lead, or by you elsewhere), which conflicts with your edits here.",
-    "用磁盘上的版本": "Use the version on disk", "保留我的并覆盖": "Keep mine and overwrite",
+    "保留我的并覆盖": "Keep mine and overwrite",
     "idea.md 的内容": "Contents of idea.md",
+    # the idea card: three versions of the idea, and the conflict box
+    "想法的三个版本": "Three versions of the idea",
+    "我的原话": "My own words", "组长整理的研究问题": "Research question by the lead", "目标结果": "Target results",
+    "组长已经把你的想法整理成了研究问题（比这里的原话新），在第二个标签“组长整理的研究问题”里。这里仍然是你自己的原话。":
+        "The lead has turned your idea into a research question (newer than your words here); it is in the second tab, \"Research question by the lead\". This tab still holds your own words.",
+    "去看看": "Show me",
+    "组长根据你的原话整理出的研究问题、核心假设和预期贡献。这里只能看；想改，直接在 Claude 里告诉组长。":
+        "The research question, core assumptions and expected contributions the lead wrote from your words. Read only here; to change it, tell the lead.",
+    "论文想得出的每一条结论、对应的图表、要多强的证据才算成立。这里只能看；想改，直接在 Claude 里告诉组长。":
+        "Each conclusion the paper aims for, the figure or table that shows it, and how strong the evidence must be. Read only here; to change it, tell the lead.",
+    "组长还没有写这个文件。阶段 0（澄清想法）结束时会有，到时这里会自动出现。":
+        "The lead has not written this file yet. It comes at the end of stage 0 (Clarify the idea) and will appear here by itself.",
+    "更新于 {when}": "Updated {when}",
+    "看看新版本": "Look at the new version", "换成新版本": "Use the new version",
+    "磁盘上的新版本（只读，你的修改还在上面的框里）：": "The new version on disk (read only; your edits are still in the box above):",
+    "idea.md 在 {time} 被改过（可能是组长改的），你这里还有没保存的修改。":
+        "idea.md was changed at {time} (probably by the lead), and you have unsaved edits here.",
+    "idea.md 在 {time} 被改过（可能是组长改的），你这里还有没保存的修改。你的修改还在框里，选一个处理办法：":
+        "idea.md was changed at {time} (probably by the lead), and you have unsaved edits here. Your edits are still in the box. Choose what to do:",
+    "idea.md 在磁盘上被改过，你这里还有没保存的修改：请到“我的想法”里选择怎么处理。":
+        "idea.md was changed on disk while you have unsaved edits: choose what to do under \"My idea\".",
+    "去处理": "Deal with it",
+    "磁盘上有新版本，你的修改还没保存": "A newer version is on disk; your edits are not saved",
+    "保存失败：面板服务没有响应": "Save failed: the dashboard server is not responding",
+    "已换成新版本": "Switched to the new version",
+    "已换成新版本；你的草稿留在这个浏览器里，点“找回我的草稿”就能拿回来。":
+        "Switched to the new version. Your draft is kept in this browser; click \"Bring back my draft\" to get it back.",
+    "这个浏览器存不下你的草稿。仍然换成新版本、丢掉你的修改吗？":
+        "This browser cannot keep your draft. Use the new version anyway and lose your edits?",
+    "你在 {time} 没保存的草稿还留在这个浏览器里。": "Your unsaved draft from {time} is kept in this browser.",
+    "找回我的草稿": "Bring back my draft", "不要了": "Throw it away",
+    "用草稿替换框里现在没保存的内容？": "Replace the unsaved text in the box with the draft?",
+    "草稿已放回框里，还没保存": "Draft put back in the box, not saved yet",
+    "把这份草稿丢掉？丢掉后找不回来。": "Throw this draft away? It cannot be brought back.",
+    # read-only file viewer
+    "查看文件": "View file", "关闭": "Close",
+    "这张图片显示不了（可能太大、不存在或不允许查看）。": "This picture cannot be shown (it may be too large, missing, or not allowed).",
+    "文件很大，这里只显示前 400 KB。": "The file is large; only the first 400 KB is shown.",
+    "读不到这个文件：面板服务没有响应": "Cannot read this file: the dashboard server is not responding",
     "保存后直接写入文件，团队下次读取时就是新内容。研究已经开始后再改想法，请在 Claude 里说一声\"我改了 idea\"，否则已完成的阶段不会自动重做。":
         "Saving writes straight to the file, and the team reads the new text next time. If you change the idea after research has started, tell the lead \"I changed the idea\"; finished stages are not redone automatically.",
     "运行中": "Running", "已完成": "Done", "失败": "Failed", "可能已中断": "May have stopped",
@@ -157,8 +194,18 @@ UI = {
     "没有保存：文件在磁盘上被改过": "Not saved: the file was changed on disk",
     "保存失败：": "Save failed: ", "已保存 ": "Saved ",
     "放弃这里未保存的修改，重新读取文件？": "Discard the unsaved changes here and reload the file?",
-    "已重新读取文件": "File reloaded", "已换成磁盘上的版本": "Replaced with the version on disk",
-    "读不到 idea.md": "Cannot read idea.md",
+    "已重新读取文件": "File reloaded",
+    "暂时读不到 idea.md，会自动再试": "Cannot read idea.md just now; trying again automatically",
+    "现在读不到 idea.md，请过一会儿再点一次": "Cannot read idea.md just now; please click again in a moment",
+    "（还有 {n} 份更早的草稿，找回这份之后会接着显示。）": " ({n} older drafts are kept too; each shows up here after you bring this one back.)",
+    # when the server answers with an error, or not at all
+    "面板服务没有响应。": "The dashboard server is not responding.",
+    "面板读取数据时出了错，几秒后会自动再试。": "The dashboard ran into an error while reading its data. It will try again in a few seconds.",
+    "读不到成果板：面板服务没有响应。": "Cannot read the results board: the dashboard server is not responding.",
+    "读不到推荐搭配，过几秒会自动再试。": "Cannot read the recommended loadouts; trying again in a few seconds.",
+    "正在探测这台电脑上的 skill 和设备…": "Looking for the skills and devices on this computer…",
+    "探测这台电脑时出了错，过一会儿会自动再试。": "Looking at this computer failed; it will try again in a moment.",
+    "探测失败：": "Scan failed: ",
     "好了": "Ready", "要处理": "To do", "可选": "Optional",
     "必需的都好了，下面是可选项": "Everything required is ready; the rest is optional",
     "还有 {n} 项要处理": "Still to do: {n}",
@@ -168,6 +215,155 @@ UI = {
     "没有保存：": "Not saved: ", "组长已切换": "Lead switched",
     "已保存到 team.json，组长下次开工时生效": "Saved to team.json; applies the next time the lead starts work",
     "没有保存：面板服务没有响应": "Not saved: the dashboard server is not responding",
+    # results page
+    "成果": "Results", "现在的结论": "Where we stand", "看完整成果 →": "See all results →",
+    "成果板还是空的": "The results board is still empty",
+    "这一页会用大白话讲清楚研究走到了哪一步：现在的结论和建议、从想法到结果的思路、每个阶段拿到了什么、有哪些风险，以及到目前为止花了多少。":
+        "This page tells you in plain words where the research stands: the current conclusion and advice, the line of thinking from idea to result, what each stage has produced, the risks, and what has been used so far.",
+    "它由组长来写：每到一个关卡（第一次通常是阶段 0“澄清想法”结束时），组长都会更新它。在那之前，下面只显示用量。":
+        "The lead writes it and updates it at every gate (the first time is usually at the end of stage 0, \"Clarify the idea\"). Until then, only the usage is shown below.",
+    "思路": "Line of thinking",
+    "从想法走到结果的几步：✓ 做完了，● 正在做，○ 还没做；划掉的是放弃了的步骤。":
+        "The steps from the idea to the result: ✓ done, ● in progress, ○ still to do; struck-through steps were given up.",
+    "阶段性成果": "Results by stage",
+    "每个阶段拿到了什么。点文件名可以直接在这里打开看（只读）。":
+        "What each stage has produced. Click a file name to open it here (read only).",
+    "风险": "Risks", "已经花了多少": "What has been used so far",
+    "阶段": "Stage", "模型请求": "Model requests", "新读入": "New input", "重复读取的上下文": "Context read again",
+    "模型写出": "Written by models", "子任务": "Subagent tasks", "审稿": "Reviews", "实验小时": "Experiment hours",
+    "“新读入”“重复读取的上下文”“模型写出”都是 token 数（模型读写文字的计量单位）。这里只有次数和数量，不是账单。":
+        "\"New input\", \"Context read again\" and \"Written by models\" are token counts (the unit in which models count text). These are counts only, not a bill.",
+    "走不通的路": "Paths that did not work",
+    "放弃了的做法和撤回的成果都留在这里，不删除：不利的结果也是研究的一部分。":
+        "Approaches that were given up and results that were withdrawn stay here and are never deleted: results that went against us are part of the research too.",
+    "建议继续": "Keep going", "谨慎推进": "Go ahead with care", "不建议继续": "Not advised to continue", "还没有判断": "No judgement yet",
+    "高": "High", "中": "Medium", "低": "Low", "还不清楚": "Not clear yet",
+    "高风险": "High risk", "中风险": "Medium risk", "低风险": "Low risk",
+    "正在尝试": "Trying", "行得通": "Works", "暂停了": "Paused", "放弃了": "Given up",
+    "做完了": "Done", "正在做": "In progress", "还没做": "To do",
+    "组长还没有写一句话总结。": "The lead has not written a one-sentence summary yet.",
+    "建议": "Advice", "可行性": "Feasibility",
+    "这是阶段 {n} 时的判断": "Judged at stage {n}",
+    "下一步：": "Next: ", "需要你做的：": "What you need to do: ",
+    "我们在这里": "We are here",
+    "做法：": "What we try: ", "为什么放弃：": "Why it was given up: ", "（没有写原因）": "(no reason given)",
+    "依据：": "Evidence: ", "已被替代": "Replaced", "已撤回": "Withdrawn", "原因：": "Reason: ",
+    "换成了：{title}": "Replaced by: {title}", "来自做法：{title}": "From the approach: {title}",
+    "这个阶段还没有成果。": "Nothing from this stage yet.",
+    "怎么应对：": "What we do about it: ", "组长没有列出风险。": "The lead has not listed any risks.",
+    "刚刚更新": "Just updated",
+    "BOARD.json 坏了，读不出来；组长下次写入时会先留一份备份再重新开始。":
+        "BOARD.json is damaged and cannot be read; the next time the lead writes it, a backup is kept first and a new board is started.",
+    "BOARD.json 暂时读不了（可能正被别的程序占用），这里显示的是上一次读到的内容。":
+        "BOARD.json cannot be read just now (another program may be using it); this shows what was read last time.",
+    "成果板可能过期：": "The results board may be out of date: ",
+    "成果板更新于 {when}": "Updated {when}",
+    "正在用的做法": "Approaches in use", "组长还没有写思路。": "The lead has not written the line of thinking yet.",
+    "正在统计…": "Counting…", "统计于 {when}": "Counted {when}", "还没有统计到用量。": "No usage counted yet.", "合计": "Total",
+    # skills page: loadouts, look-alikes, quarantine
+    "推荐搭配": "Recommended loadouts",
+    "和这些功能相近：": "Does nearly the same job as: ", "功能相近": "Similar",
+    "{n} 个还没安装": "{n} not installed yet", "{n} 个还没装备": "{n} not equipped yet", "，": ", ",
+    "正在用": "In use", "都已安装并装备": "All installed and equipped", "用这套搭配": "Use this loadout",
+    "不适合这个想法的 skill（{n}）": "Skills that do not suit this idea ({n})",
+    "为“{what}”推荐": "Recommended for \"{what}\"", "推荐于 {when}": "made {when}",
+    "还没有推荐搭配。想要的话，在 Claude 里对组长说“帮我配一套技能”（或输入 /loadout），它会按你的想法推荐几套。":
+        "No recommended loadout yet. If you want one, tell the lead \"put together a set of skills for me\" (or type /loadout), and it will recommend a few for your idea.",
+    "换上“{name}”这套搭配吗？会从装备栏卸下：{list}。": "Switch to the loadout \"{name}\"? These will be taken off the skill bar: {list}.",
+    "换上“{name}”这套搭配吗？装备栏里现在的 skill 都会留着。": "Switch to the loadout \"{name}\"? Every skill equipped now stays.",
+    "其中 {list} 是研究流程要用的：卸下后，组长会跳过用到它们的步骤。":
+        "{list}: the research workflow uses these, and without them the lead skips the steps that need them.",
+    "研究流程要用的 {list} 会留在装备栏里。": "{list}: the research workflow uses these, so they stay equipped.",
+    "已换成“{name}”这套搭配": "Switched to the loadout \"{name}\"",
+    "；其中 {n} 个还没安装，没有放进装备栏": "; not installed yet, so left out: {n}",
+    "待你决定的新技能": "New skills waiting for your decision",
+    "这些 skill 是从网上下载来的，先放在隔离区 <code>resources/skills_inbox/</code> 里，还没有安装。它们是别人写的说明和代码，所以这里没有安装按钮：看完检查结果和技能管家的判断后，想装就在 Claude 里对组长说“装上它”并说出名字；不想要就说“不要它”。":
+        "These skills were downloaded from the web and wait in quarantine in <code>resources/skills_inbox/</code>; they are not installed. They are instructions and code written by other people, so there is no install button here: after reading the check and the skill scout's judgement, tell the lead \"install it\" with its name if you want it, or \"I don't want it\".",
+    "{n} 个": "{n}",
+    "来源：": "Source: ", "不清楚": "unknown", "许可证：": "Licence: ",
+    "没有许可证": "no licence", "看不出是哪种许可证": "licence of an unknown kind",
+    "机器检查": "Machine check", "通过": "Passed", "要留意": "Look carefully", "已拦下": "Blocked", "还没检查": "Not checked yet",
+    "检查之后内容变过，要重新检查": "Changed since the check; needs checking again",
+    "技能管家": "Skill scout", "适合": "Fits", "部分适合": "Partly fits", "不适合": "Does not fit", "重复": "Duplicate",
+    "还没判断": "Not judged yet", "可以代替：{id}": "Could replace: {id}", "用在阶段：{list}": "For stages: {list}",
+    # notifications page
+    "通知": "Notifications", "这个项目的提醒": "Notifications for this project",
+    "团队自己干活时，一到需要你的时候（关卡等你决定、等你批准、实验跑完或出错），就在这台电脑上弹通知，也可以发到你的手机上。下面这些开关只对这个项目有效，保存在 team.json 里。":
+        "While the team works on its own, you get a notice on this computer, and on your phone if you like, as soon as it needs you (a gate waiting for your decision, an approval, an experiment that finished or failed). These switches apply to this project only and are saved in team.json.",
+    "提醒哪些事": "What to tell you about",
+    "消息里的项目名": "Project name in messages", "不填时用“研究项目”": "Empty means \"Research project\"", "保存名字": "Save name",
+    "消息里只会有这个名字、阶段和发生了什么（比如“阶段 2 到关卡了”），绝不会有研究内容：想法、结果、文件名和数字都不会发出去。名字也请不要写研究内容。":
+        "A message only ever holds this name, the stage and what happened (such as \"stage 2 reached its gate\"), never research content: no idea, result, file name or number is sent. Please keep research content out of the name too.",
+    "提醒渠道": "Channels", "发一条测试消息": "Send a test message", "正在发送…": "Sending…",
+    "本机桌面通知不用设置。想在手机上收到，选一个渠道照着步骤做，一个就够。":
+        "Notices on this computer need no setup. To get them on your phone, pick one channel and follow its steps; one is enough.",
+    "渠道的密钥（主题名、key、SPT、webhook 地址）只存在这台电脑上你自己的用户文件夹里（<code>~/.easy-auto-research/notify.json</code>），不在项目文件夹里，不会进存档、不会被上传，也不会交给任何模型。保存之后，面板不会再完整显示它们，只显示最后 4 位，方便你认出是哪一个。这些渠道对你在这台电脑上的所有项目都有效。":
+        "The channels' secrets (topic, key, SPT, webhook address) are kept only in your own user folder on this computer (<code>~/.easy-auto-research/notify.json</code>), not in the project folder: they never go into a save point, are never uploaded and are never given to any model. Once saved, the dashboard never shows them in full again, only the last 4 characters so you can tell which one it is. The channels apply to all your projects on this computer.",
+    "手机提醒": "Phone messages", "关掉后只在这台电脑上提醒，不发到手机。": "When off, notices only appear on this computer, not on the phone.",
+    "声音": "Sound", "电脑通知时响一声。": "Play a sound with notices on this computer.",
+    "带上实验名": "Name the experiment", "实验的消息里写上实验和单元的名字（默认不写）。":
+        "Messages about experiments name the experiment and unit (off by default).",
+    "免打扰": "Quiet hours", "免打扰开始": "Quiet hours start", "免打扰结束": "Quiet hours end",
+    "这段时间里，手机消息先攒着，结束后合成一条发出；电脑通知照常。":
+        "During these hours phone messages are held and sent as one afterwards; notices on this computer appear as usual.",
+    "关卡等你决定": "A gate is waiting for your decision", "组长等你批准，或在等你回复": "The lead waits for your approval or your reply",
+    "实验跑完、失败或中断": "An experiment finished, failed or was interrupted",
+    "组长出错停下（比如用量到了上限、登录失效）": "The lead stopped on an error (such as a usage limit or an expired sign-in)",
+    "本机桌面通知": "Notices on this computer",
+    "不用设置，默认就是开着的。": "No setup needed; it is on by default.",
+    "Windows 上没弹出来：打开“设置 → 系统 → 通知”，允许 Windows PowerShell 发通知。":
+        "Nothing appears on Windows: open Settings → System → Notifications and allow notifications from Windows PowerShell.",
+    "Mac 上没弹出来：打开“系统设置 → 通知”，允许“脚本编辑器”发通知。":
+        "Nothing appears on a Mac: open System Settings → Notifications and allow notifications from Script Editor.",
+    "点上面的“发一条测试消息”试一下。": "Click \"Send a test message\" above to try it.",
+    "ntfy（安卓和 iPhone 都能用）": "ntfy (Android and iPhone)", "主题名": "Topic",
+    "在手机上安装 ntfy 应用（应用商店里搜 ntfy）。": "Install the ntfy app on your phone (search for ntfy in the app store).",
+    "点“生成一个”，得到一个别人猜不到的主题名。": "Click \"Make one\" to get a topic nobody else can guess.",
+    "在 ntfy 应用里点“+”，订阅下面显示的地址。": "In the ntfy app, tap \"+\" and subscribe to the address shown below.",
+    "点“保存”，再发一条测试消息。": "Click \"Save\", then send a test message.",
+    "Bark 的 key": "Bark key",
+    "在 iPhone 的 App Store 安装 Bark。": "Install Bark from the App Store on your iPhone.",
+    "打开 Bark，复制首页示例地址里 api.day.app/ 后面的那一串字符，那就是你的 key（整段地址粘进来也行）。":
+        "Open Bark and copy the characters after api.day.app/ in the example address on its first screen: that is your key (pasting the whole address works too).",
+    "粘贴到下面，点“保存”。": "Paste it below and click \"Save\".",
+    "微信（WxPusher）": "WeChat (WxPusher)", "SPT（以 SPT_ 开头）": "SPT (starts with SPT_)",
+    "在电脑浏览器里打开 wxpusher.zjiecode.com，找到“极简推送（SPT）”的说明页。":
+        "In a browser on your computer, open wxpusher.zjiecode.com and find the page about simple push (SPT).",
+    "用微信扫页面上的二维码并关注，会收到你自己的 SPT。": "Scan the QR code on that page with WeChat and follow; you receive your own SPT.",
+    "把 SPT 粘贴到下面，点“保存”。": "Paste the SPT below and click \"Save\".",
+    "飞书机器人": "Feishu bot", "webhook 地址": "Webhook address",
+    "签名密钥（没开“签名校验”就不填）": "Signing secret (leave empty unless signature check is on)",
+    "在飞书里建一个只有你自己的群（用已有的群也行）。": "In Feishu, make a group with only yourself in it (an existing group works too).",
+    "打开群设置 → 群机器人 → 添加机器人 → 自定义机器人。": "Open the group settings → Bots → Add bot → Custom bot.",
+    "复制机器人的 webhook 地址；如果勾了“签名校验”，把密钥也复制下来。":
+        "Copy the bot's webhook address; if you ticked the signature check, copy its secret too.",
+    "通用 Webhook（企业微信、钉钉、Slack、Discord）": "Other webhook (WeCom, DingTalk, Slack, Discord)",
+    "在企业微信、钉钉、Slack 或 Discord 的群里添加一个 webhook 机器人。": "Add a webhook bot to a group in WeCom, DingTalk, Slack or Discord.",
+    "复制它给你的 webhook 地址。": "Copy the webhook address it gives you.",
+    "选对应的格式，粘贴地址，点“保存”。": "Choose the matching format, paste the address and click \"Save\".",
+    "企业微信、钉钉（msgtype）": "WeCom, DingTalk (msgtype)", "格式": "Format",
+    "显示": "Show", "隐藏": "Hide", "生成一个": "Make one", "保存": "Save", "删掉已保存的": "Delete saved",
+    "已打开": "On", "还没设置": "Not set up",
+    "已保存：{hint}": "Saved: {hint}", "（也保存了签名密钥）": " (signing secret saved too)", "还没有保存。": "Nothing saved yet.",
+    "这个项目的“手机提醒”是关着的：平时不会发到手机，只有测试消息会发。":
+        "\"Phone messages\" is off for this project: nothing goes to the phone except test messages.",
+    "在 ntfy 应用里订阅这个地址：": "Subscribe to this address in the ntfy app: ",
+    "已保存。密钥存在你的用户文件夹里，面板不会再完整显示它。":
+        "Saved. The secret is kept in your user folder; the dashboard will not show it in full again.",
+    "先在下面填好并保存，这个渠道才能打开。": "Fill in and save the fields below first; then the channel can be switched on.",
+    "已关掉": "Switched off",
+    "先填写再保存。": "Fill something in first, then save.",
+    "这个渠道还没有保存过东西。": "Nothing is saved for this channel yet.",
+    "删掉已保存的“{name}”设置吗？删掉后要重新填写。": "Delete the saved settings of \"{name}\"? You would have to fill them in again.",
+    "已删掉": "Deleted",
+    "没能生成：": "Could not make one: ", "没能生成：面板服务没有响应": "Could not make one: the dashboard server is not responding",
+    "已生成。先在 ntfy 应用里订阅，再点“保存”。": "Done. Subscribe to it in the ntfy app first, then click \"Save\".",
+    "没发出去": "Not sent", "已发送": "Sent",
+    "没有打开任何提醒：先打开本机桌面通知或一个手机渠道。":
+        "No channel is switched on: switch on notices on this computer or a phone channel first.",
+    "没有发出去：面板服务没有响应": "Not sent: the dashboard server is not responding",
+    "已保存：消息里的项目名是“{name}”": "Saved: messages will call the project \"{name}\"",
+    "已保存：消息里的项目名用默认的“研究项目”": "Saved: messages will use the default name \"Research project\"",
     "界面已切换为中文；组长下次开工时也用中文和你交流": "界面已切换为中文；组长下次开工时也用中文和你交流",
     "界面已切换为英文；组长下次开工时也用英文和你交流":
         "Switched to English; the lead will also talk to you in English the next time it starts work",

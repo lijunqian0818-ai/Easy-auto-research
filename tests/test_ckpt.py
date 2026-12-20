@@ -16,6 +16,7 @@ import sys
 import tempfile
 import textwrap
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -40,10 +41,18 @@ class Sandbox(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="ckpt-test-")).resolve()
         self._root = ckpt.ROOT
         ckpt.ROOT = self.tmp
+        # finish() and fail() tell tools/notify.py, when the project has it; a throw-away unit must not
+        # send anybody a message. None makes "import notify" fail, as when the file is not there.
+        self._notify = sys.modules.get("notify", self)
+        sys.modules["notify"] = None
 
     def tearDown(self):
         getattr(ckpt, "_release_all", lambda: None)()  # open lock files would keep the folder on Windows
         ckpt.ROOT = self._root
+        if self._notify is self:
+            sys.modules.pop("notify", None)
+        else:
+            sys.modules["notify"] = self._notify
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_(self, unit: str = "u", config: dict | None = None, **kwargs) -> ckpt.Run:
@@ -866,6 +875,103 @@ class TemplateAfterLastCheckpoint(Sandbox):
         again = self.template("--exp", "f", "--steps", "100")
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertEqual((unit / "result.json").read_bytes(), before)
+
+
+class ActiveTimeDeviceNotifier(Sandbox):
+    """state.json says how long a unit really ran and on what; finish() and fail() tell the notifier."""
+
+    def state(self, unit: str = "u") -> dict:
+        return json.loads((self.tmp / "experiments" / "results" / "exp" / unit / "state.json").read_text(encoding="utf-8"))
+
+    def test_active_seconds_add_up_over_attempts_and_leave_out_the_time_in_between(self):
+        clock = [100.0]
+        with mock.patch.object(ckpt.time, "monotonic", lambda: clock[0]):
+            run = self.run_()
+            self.assertEqual(run.state["active_seconds"], 0.0)
+            clock[0] = 150.0  # made, but not started yet: this wait is not running time
+            run.resume()
+            clock[0] = 180.0
+            run.log(step=1)
+            clock[0] = 210.0
+            run.save(1, {})
+            self.assertAlmostEqual(self.state()["active_seconds"], 60.0)
+            ckpt._release_all()  # the process dies here; the unit lies interrupted for a long time
+
+            clock[0] = 90000.0
+            again = self.run_()
+            self.assertAlmostEqual(again.state["active_seconds"], 60.0)
+            again.resume()
+            clock[0] = 90020.0
+            again.maybe_save(2, {})  # only a heartbeat
+            clock[0] = 90025.0
+            again.finish({"ok": 1})
+            self.assertAlmostEqual(self.state()["active_seconds"], 85.0)
+
+            clock[0] = 99999.0
+            self.assertAlmostEqual(self.run_().state["active_seconds"], 85.0)  # nothing is added after the end
+
+    def test_active_seconds_survive_a_damaged_value_and_a_failure_is_counted_too(self):
+        clock = [10.0]
+        with mock.patch.object(ckpt.time, "monotonic", lambda: clock[0]):
+            run = self.run_()
+            run.resume()
+            clock[0] = 17.0
+            with mock.patch("sys.stderr", new=io.StringIO()):
+                run.fail("boom")
+            self.assertAlmostEqual(self.state()["active_seconds"], 7.0)
+            state = self.state()
+            state["active_seconds"] = "a lot"
+            ckpt.atomic_json(run.dir / "state.json", state)
+            again = self.run_()
+            self.assertEqual(again.state["active_seconds"], 0.0)
+            again.resume()
+            clock[0] = 20.0
+            again.finish({})
+            self.assertAlmostEqual(self.state()["active_seconds"], 3.0)
+
+    def test_device_is_recorded_kept_on_resume_and_not_part_of_the_config(self):
+        self.assertEqual(self.run_("plain").state["device"], "")
+        run = self.run_(device="local-gpu-0")
+        run.resume()
+        self.assertEqual(self.state()["device"], "local-gpu-0")
+        ckpt._release_all()
+        again = self.run_()  # same config, no device named: accepted, and the device stays
+        self.assertEqual(again.hash, run.hash)
+        self.assertEqual(again.state["device"], "local-gpu-0")
+        moved = self.run_(device="colab")
+        moved.resume()
+        self.assertEqual(self.state()["device"], "colab")
+        ckpt._release_all()
+        first = next(ckpt.sweep("exp", {"lr": [0.1]}, seeds=[0], device="local-cpu"))
+        self.assertEqual(first.state["device"], "local-cpu")
+        self.assertNotIn("device", first.config)
+
+    def test_finish_and_fail_tell_the_notifier(self):
+        calls = []
+        notify = types.ModuleType("notify")
+        # a slow notifier must not keep the unit locked: by the time it is called, the lock is given back
+        notify.run_event = lambda exp, unit, status: calls.append((exp, unit, status, len(ckpt._LOCKS)))
+        sys.modules["notify"] = notify
+        self.run_().finish({"loss": 1})
+        with mock.patch("sys.stderr", new=io.StringIO()), self.assertRaises(ZeroDivisionError):
+            with self.run_("bad") as run:
+                run.resume()
+                1 / 0
+        self.assertEqual(calls, [("exp", "u", "done", 0), ("exp", "bad", "failed", 0)])
+
+    def test_a_missing_or_broken_notifier_never_stops_a_run(self):
+        def broken(*args):
+            raise RuntimeError("no network")
+        raising, empty = types.ModuleType("notify"), types.ModuleType("notify")
+        raising.run_event = broken
+        for i, module in enumerate((None, raising, empty)):  # no tools/notify.py; one that fails; one without run_event
+            sys.modules["notify"] = module
+            done = self.run_(f"done{i}")
+            done.finish({"n": i})
+            self.assertTrue(self.run_(f"done{i}").is_done())
+            with mock.patch("sys.stderr", new=io.StringIO()):
+                self.run_(f"failed{i}").fail("boom")
+            self.assertEqual(self.state(f"failed{i}")["status"], "failed")
 
 
 if __name__ == "__main__":

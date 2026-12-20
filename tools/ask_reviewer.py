@@ -43,6 +43,7 @@ TIMEOUT_S = 1800  # 30 minutes per review
 GPT_EFFORT = "low"  # reasoning effort for GPT when neither --effort nor team.json says otherwise
 REVIEWER_KEYS = ["gpt", "gemini", "claude"]
 APPS = {"gpt": "ChatGPT", "gemini": "Gemini", "claude": "Claude"}
+USED = {"model": "", "effort": ""}  # what the last call really ran with ("" = the CLI's own default); goes into ReviewerEnd
 
 TASKS = {
     "novelty": (
@@ -144,6 +145,7 @@ def ask_claude(prompt: str, model: str | None) -> tuple[bool, str]:
     exe = find("claude")
     if not exe:
         return False, "Claude Code CLI (claude) is not installed."
+    USED.update(model=model or "", effort="")
     cmd = [exe, "-p"]  # print mode: the prompt comes from stdin, the answer goes to stdout
     if model:
         cmd += ["--model", model]
@@ -162,6 +164,7 @@ def ask_gpt(prompt: str, model: str | None, effort: str | None = None) -> tuple[
         out_file = Path(tmp) / "last.md"
         cmd = [exe, "exec", "--skip-git-repo-check", "-s", "read-only", "-o", str(out_file)]
         effort = effort or GPT_EFFORT
+        USED.update(model=model or "", effort=effort)
         if model:  # otherwise Codex uses the model set in its own configuration
             cmd += ["-m", model]
         cmd += ["-c", f'model_reasoning_effort="{effort}"']
@@ -198,8 +201,10 @@ def best_agy_model(agy: str) -> str | None:
 def ask_gemini(prompt: str, model: str | None) -> tuple[bool, str]:
     errors = []
     agy = find("agy")
+    USED.update(model=model or "", effort="")
     if agy:
         model = model or best_agy_model(agy)
+        USED["model"] = model or ""
         cmd = [agy, "-p", prompt]
         if model:
             cmd += ["--model", model]
@@ -375,10 +380,10 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             ok, text = False, f"timed out after {TIMEOUT_S} seconds"
         except BaseException:
-            note_for_dashboard("ReviewerEnd", run_id=name, exit_code=1, note="interrupted")
+            note_for_dashboard("ReviewerEnd", run_id=name, exit_code=1, note="interrupted", **USED)
             raise
         note_for_dashboard("ReviewerEnd", run_id=name, exit_code=0 if ok else 2,
-                           note=f"saved to reviews/raw/{name}.md" if ok else text[:300])
+                           note=f"saved to reviews/raw/{name}.md" if ok else text[:300], **USED)
 
     if ok:
         raw = ROOT / "reviews" / "raw"

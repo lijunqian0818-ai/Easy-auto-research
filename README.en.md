@@ -12,7 +12,10 @@ A multi-agent research workflow. One model leads a small team (a literature scou
 - **Cross-model review**: proofs, novelty claims and the paper are reviewed independently by models from other vendors. A model from the lead's own family cannot be a reviewer.
 - **Automatic checks of references and numbers**: scripts verify that each reference exists and that its identifier matches, and that the numbers in the paper come from results files. This does not rely on the model's care.
 - **Save points at several levels**: experiments save themselves every 10 minutes and continue when you run the same command again; the whole project is saved before every gate and can be rolled back at any time.
-- **Local dashboard**: watch what each member is doing, and set up the team on three pages:
+- **Results page**: one plain line that tells you where the project stands, the line of thinking, whether to keep going or not, the risks and feasibility, the results so far, and how many tokens and how much compute were spent; approaches that did not work are folded away with the reason.
+- **Gate notifications**: when a gate is waiting, an experiment finishes or is interrupted, or the lead needs your permission, a notification appears on your computer and, if you like, on your phone (ntfy, Bark, WeChat, Feishu and others). It holds only the project nickname, the stage and the event, never research content.
+- **Install a skill by asking**: tell the lead "this skill looks good, I want to use it for my research"; it finds it on GitHub, puts it in quarantine for a safety check, judges whether it suits this idea and whether it duplicates what you have, and installs it only after you agree. It can also recommend loadouts from the skills you have.
+- **Local dashboard**: watch what each member is doing, set up the team on a few pages and look at the save points:
   - Line-up: choose the lead (Claude, GPT or Gemini), switch outside reviewers on or off, pick each reviewer's model;
   - Skills: choose which skills the lead may call, like an equipment bar in a game;
   - Devices: see this computer's CPU, memory, GPU and the cloud options, and decide which ones experiments may use.
@@ -21,10 +24,31 @@ A multi-agent research workflow. One model leads a small team (a literature scou
 
 - Python 3.10 or newer (the dashboard and tools use only the standard library; running the tests needs 3.11 or newer).
 - [Claude Code](https://claude.com/claude-code) (desktop app or command line) as the lead.
+- On Windows, the plugin route also needs [Git for Windows](https://git-scm.com/download/win) (Claude Code uses it to download the plugin). Downloading directly works without Git.
 - Optional: Codex CLI (GPT) and Antigravity CLI (Gemini) as outside reviewers. Without them, each review request is written to a file for you to paste into the matching app.
 - Optional: the academic-research-skills plugin for Claude Code, used for literature review, screening, fact-checking and mock peer review.
 
 ## Getting started
+
+**Recommended: install it as a Claude Code plugin (no GitHub knowledge needed).** In Claude Code, type:
+
+```
+/plugin marketplace add lijunqian0818-ai/Easy-auto-research
+/plugin install easy-research@easy-auto-research
+/easy-research:new
+```
+
+The last command creates a research project folder and tells you what to do next: open that folder in Claude Code, write your idea, type `/kickoff`. If you open the dashboard, it follows your browser's language the first time; click **English** at the top right if it shows Chinese. That also tells the lead to talk to you in English.
+
+If something goes wrong:
+
+- The first command says `git` is not found (`'git' not found`): install [Git for Windows](https://git-scm.com/download/win), quit Claude Code completely, open it again and type the command again.
+- Typing these commands in the desktop app does nothing: click **+** next to the prompt box → **Add plugins** (or **Plugins** → **Browse plugins**) to open the plugin browser and install from there; or run `claude plugin marketplace add lijunqian0818-ai/Easy-auto-research` and `claude plugin install easy-research@easy-auto-research` once in a terminal (on one computer, plugins installed in the terminal and in the desktop app are shared).
+- After installing, `/easy-research:new` is not listed when you type `/`: type `/reload-plugins`, or start a new session.
+
+**Updating later:** type `/easy-research:update` inside the project. It compares with the newest version published on GitHub, first lists the files it would change and makes a save point, and only updates after you agree; your research is never touched. Claude Code does not update the plugin itself by default: type `/plugin`, select easy-research on the **Installed** tab → **Update now** (or run `claude plugin update easy-research@easy-auto-research` in a terminal), then type `/reload-plugins`. To have it update by itself from now on: `/plugin` → **Marketplaces** tab → select easy-auto-research → turn auto-update on.
+
+**Or download it directly:**
 
 1. Download or clone this repository and open the folder with Claude Code.
 2. Start the dashboard: `python tools/dashboard.py --open` (on Windows you can double-click `启动面板.bat`; on macOS / Linux run `./start_dashboard.sh`).
@@ -45,9 +69,9 @@ python tools/new_project.py ../my-research
 | Where | What |
 |---|---|
 | `CLAUDE.md` | The team's rules and the workflow; the single source ([English translation](CLAUDE.en.md)) |
-| `.claude/` | The three team members' roles, the shortcut commands, the dashboard's recording hooks |
+| `.claude/` | The team members' roles, the shortcut commands, the dashboard's recording hooks |
 | `tools/` | Dashboard, outside review, search, download, machine inventory, the generator for other leads, new-project script |
-| `tests/` | Automated tests for the tools: `python -m unittest discover -s tests` |
+| `tests/` | This template's own automated tests: `python -m unittest discover -s tests` (new research projects do not get it) |
 | `team.json` | Team settings, created the first time the dashboard opens and written by it (not committed) |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | What each research stage produces |
 

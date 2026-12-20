@@ -2,7 +2,7 @@
 
 > English translation of [使用说明.md](使用说明.md).
 
-This folder is an "AI research team". One model is the lead (Claude by default). It directs three AI team members (one finds literature, one does the research, one writes the paper) and asks models from other vendors (GPT, Gemini) to act as outside reviewers.
+This folder is an "AI research team". One model is the lead (Claude by default). It directs several AI team members (one finds literature, one does the research, one writes the paper, plus a skill scout that helps you choose skills) and asks models from other vendors (GPT, Gemini) to act as outside reviewers.
 Your role is the **advisor**: you decide at five gates and leave the rest of the work to them.
 
 ---
@@ -60,6 +60,8 @@ If this computer has no LaTeX, upload the `paper/` folder to [overleaf.com](http
 | Ask for rework | `/next not approved: the assumption in Theorem 2 is too strong, try dropping bounded gradients` |
 | See the current progress | `/status` |
 | Have GPT and Gemini review a file | `/cross-review theory/proofs.md proof` |
+| Use a particular skill | `/add-skill <its name, a GitHub link, or a one-line description>` |
+| Ask the lead to recommend skill loadouts | `/loadout` (you may add a focus, such as `/loadout experiments`) |
 
 You can also just say it in plain words; the lead understands.
 
@@ -122,13 +124,80 @@ The lead runs them before reporting at gates 1, 4 and 5 and attaches the reports
 
 **What they cannot check:** a passed reference exists and its identifier matches, which does not mean it supports the sentence that cites it. A passed number occurs in the results, which does not mean it is used in the right place; plain integers (seeds, epochs) are not checked. Both still need a reader. The reference check needs the internet: it queries the public interfaces of Crossref, OpenAlex and arXiv, and sends only the identifiers and titles of references.
 
+### The Results page: where the project really stands
+
+Read the dashboard's Results page from top to bottom; it says it all on one page:
+
+| Part | Content |
+|---|---|
+| Where we stand | One line on where things stand; the lead's advice (keep going / be careful / do not continue), the feasibility, and at which stage this was judged; the next step; what you need to do |
+| Line of thinking | How the research plans to go, step by step, and which step it is on; the approaches in use |
+| Results by stage | Outputs listed by stage (research question, novelty report, theorems, experiment figures, the paper ...); click a file name to open it on the dashboard |
+| Risks | What is still a worry |
+| What has been used so far | Tokens used so far, how long subagents ran, how many outside reviews were called, how many hours experiments ran, by stage. Not converted into money |
+| Paths that did not work | Dropped approaches and withdrawn outputs, **with the reason they were dropped**, folded away at the bottom and never deleted |
+
+The lead keeps this page up to date (`tools/board.py`, stored in `BOARD.json` in the project): when a new stage starts, at a gate, and when an approach works out or fails. When the page has something new, a small dot appears on its tab. The Overview page also shows a one-line summary at the top.
+
+Usage is counted from the session records on this computer (those of Claude Code, Codex and Antigravity), for this project only; a part that cannot be read is marked "incomplete". When each stage started is recorded even while the dashboard is closed. You can also run `python tools/ledger.py show` (when nothing has been counted yet, or the last count is more than 5 minutes old, it counts first). The lead also includes the usage in each gate report.
+
+### Gate notifications: no need to keep watching
+
+You are notified when a gate is reached, an experiment finishes or is interrupted, the lead is waiting for your permission, or the lead stops on an error:
+
+- **On the computer**: no setup; a system notification pops up.
+- **On the phone** (optional): on the dashboard's Notifications page pick one way to receive them and follow the steps on its card, about 3 minutes: ntfy (free, no account, iPhone and Android), Bark (iPhone), WxPusher (WeChat), a Feishu group bot, or a webhook (WeCom, DingTalk, Slack, Discord). Then click "Send a test message".
+
+**A notification holds only the project name you chose, the stage and what happened**, never research content. The name is "Research project" by default and can be changed on the Notifications page. At gate 2, for example, the notification reads:
+
+> **Research project: gate 2 is waiting for your decision**
+> Stage 2 (Theory + experiment plan) has reached gate 2. Go back to Claude Code and read the lead's report: type /next to approve, or type "/next not approved:" followed by what to change.
+
+**A few notes:**
+- The secrets for the phone channels are kept on your own computer in `~/.easy-auto-research/notify.json`, **not in the project folder**, and are never uploaded. The team's rules forbid the lead to open it, and the project's permission settings (`deny` in `.claude/settings.json`) also stop Claude from reading that folder. Do not send the secrets to Claude; when notifications do not work, ask the lead to troubleshoot with the two commands below.
+- From 23:00 to 08:00 nothing goes to the phone (it is gathered into one message afterwards); you can change or switch off these hours on the Notifications page. At most 20 phone messages a day; after that, notices appear on the computer only. Which events to be told about, and whether to play a sound, are also chosen on that page.
+- A notification that cannot be sent never affects the research; the dashboard just says so in one sentence.
+- Command line: `python tools/notify.py status` (see the settings), `python tools/notify.py test` (send a test message).
+
+### Want to use a skill? Just tell the lead
+
+When you see a skill you like online (one that draws figures, does statistics, searches literature ...), you do not need to download it from GitHub or work out which folder it goes in. Tell the lead:
+
+```
+/add-skill <its name, a GitHub link, or a one-line description>
+```
+
+or just say "this skill looks good, I want to use it for my research". The lead sends the skill scout (`skill-scout`), which:
+
+1. finds it on GitHub and downloads it into the quarantine folder `resources/skills_inbox/` (kept out of the public repository). A search by description uses 3 of the 10 searches GitHub allows per minute; after too many searches in a row GitHub holds them back for a while, so wait a minute and try again;
+2. runs a machine check: scripts that would run on their own, hooks, suspicious instructions, hidden characters; a skill whose SKILL.md settings at the top cannot be read reliably, or whose name is the same as one of the team's own commands or members (such as `next`), is always marked "cannot install";
+3. judges, against your idea and the current stage, whether it fits, which installed skill it duplicates, and which is better;
+4. tells you the verdict in plain words and asks you one question: "Install it?"
+
+**It is installed only after you say yes**, by default into the project's `.claude/skills/` (it travels with the project and goes into git), and you can have it put straight into the equipment bar. For a skill with no licence, a non-commercial licence or an unclear one, the lead suggests installing it on this computer only (`--scope personal`), so that it is not passed on if the project is ever made public. The machine check runs again at install time; a skill it marks "cannot install" is never installed. Python packages or other software the skill needs are not installed automatically.
+
+**Recommended loadouts:** type `/loadout` (you may add a focus, such as `/loadout writing`). From your research and the skills you have, the lead drafts up to 3 loadouts and points out which skills do not fit and which overlap; each one keeps the ARS skills the research workflow uses. The loadouts appear on the dashboard's Skills page; click "Use this loadout" to switch to one. Before switching, it lists the skills that will be taken off the equipment bar; skills the research workflow uses that are equipped now stay, as long as there are free slots. Skills in quarantine waiting for your decision are listed on that page too.
+
+### Updating the workflow
+
+**If you installed it as a plugin** (see the README):
+
+1. Type `/easy-research:update` in the research project. It fetches the newest published version from GitHub to compare with (when GitHub cannot be reached, it compares with the plugin's copy on this computer instead and tells you that this may not be the newest), first lists which files it would add or replace, saves a save point, and updates only after you agree. **The research (idea, literature, theory, experiments, paper, reviews, progress, team settings) is never touched**; workflow files you changed yourself are kept as they are, and the new version is put beside them as `<file name>.new` for you to merge if you want.
+2. Update the plugin itself too (`/easy-research:new` makes new projects from it). Claude Code does not update this plugin by itself by default: type `/plugin`, select easy-research on the **Installed** tab → **Update now**, or run `claude plugin update easy-research@easy-auto-research` in a terminal; then type `/reload-plugins`. To have it update by itself from now on: `/plugin` → **Marketplaces** tab → select easy-auto-research → turn auto-update on.
+
+**Without the plugin:** run `python tools/update.py --download` in the research project folder (it only lists the plan; add `--yes` to really update). Older projects do not have `tools/update.py` yet; the first time, do this instead: open https://github.com/lijunqian0818-ai/Easy-auto-research , click Code → Download ZIP, unzip it, and run the command below in the research project folder (it also only lists the plan; add `--yes` to really update). After that update the project has `tools/update.py`, and the command above works from then on.
+
+```bash
+python "<the unzipped folder>/tools/update.py" --from "<the unzipped folder>" --project .
+```
+
 ### The team dashboard
 
 The dashboard is a web page that shows live what the team is doing and lets you edit `idea.md` directly.
 
 **Opening it:** run `python tools/dashboard.py --open` in the project folder; your browser opens http://127.0.0.1:8765 . On Windows you can double-click `启动面板.bat`; on macOS / Linux you can run `./start_dashboard.sh`. You can also tell Claude "open the dashboard". Keep that terminal window open while you use the dashboard; closing it stops the dashboard.
 
-**Changing the language:** click `English` / `中文` at the top right. The choice is saved in `team.json`, and the next time the lead starts work it talks to you and writes its reports in the same language. The first time, before you have chosen, the dashboard follows your browser's language. The stage table in `STATUS.md` stays in Chinese (the dashboard reads it and shows it translated); the team's rules are in `CLAUDE.md`, with an English translation in `CLAUDE.en.md`.
+**Changing the language:** click `English` / `中文` at the top right. The choice is saved in `team.json`, and the next time the lead starts work it talks to you and writes its reports in the same language. The first time, before you have chosen, the dashboard follows your browser's language and saves it in `team.json`, so notifications and the lead use that language too. The stage table in `STATUS.md` stays in Chinese (the dashboard reads it and shows it translated); the team's rules are in `CLAUDE.md`, with an English translation in `CLAUDE.en.md`.
 
 **What you see:**
 
@@ -139,24 +208,27 @@ The dashboard is a web page that shows live what the team is doing and lets you 
 | Team | Whether the lead, the 3 subagents, GPT, Gemini and ARS are running or idle, what task each is on, for how long, and its latest action |
 | Task log | The latest 30 tasks; open one to see the task and a summary of the result |
 | Recently changed files | Which files the team has just written |
-| My idea | Edit `00_idea/idea.md` directly; "Save" or Ctrl+S writes the file |
+| My idea | Three tabs: **My own words** (`00_idea/idea.md`, which you can edit directly; "Save" or Ctrl+S writes the file), **Research question by the lead** (`research_question.md`) and **Target results** (`target_paper.md`). The lead writes the last two and the dashboard only shows them; it tells you when the refined version is newer than your words |
 
-All of that is on the Overview page. Four more pages at the top decide how the team is set up and show the save points:
+All of that is on the Overview page. Click a recently changed file, or a file name on the Results page, to open it on the dashboard (text and pictures, read only). More pages at the top:
 
 | Page | What you can do |
 |---|---|
+| Results | One page on where things stand, the line of thinking, the advice, the risks, the results so far and the usage; see "The Results page" above |
 | Line-up | Choose the lead (Claude, GPT/Codex or Gemini/Antigravity); switch outside reviewers on or off, and choose each reviewer's model. A model from the lead's own family is automatically not a reviewer |
-| Skills | Choose skills like an equipment bar: the 12 slots on top are equipped, the bag below holds every skill installed on this computer. Click "Equip" / "Take off", or drag |
+| Skills | Choose skills like an equipment bar: the 12 slots on top are equipped, the bag below holds every skill installed on this computer. Click "Equip" / "Take off", or drag. Loadouts the lead recommends, skills that do similar things, and new skills in quarantine waiting for your decision are on this page too |
 | Save points | See how far each experiment has run and whether it was interrupted; see the project save points and click "Save now" |
 | Devices | See this computer's CPU, memory and GPU, plus two cloud options, Colab and Hugging Face Jobs; switch on the ones experiments may use |
+| Notifications | Computer and phone notifications on or off, quiet hours, which events, the project name used in messages; set up a phone channel and send a test message; see "Gate notifications" above |
 
-Changes on the Line-up, Skills and Devices pages are saved at once to `team.json` in the project and **apply the next time the lead starts work** (the round in progress is not affected). Switching a reviewer off is strict: calls to it are refused from then on. Skills and devices are rules written for the lead; it follows them, but nothing enforces them technically yet.
+The project switches on the Line-up, Skills, Devices and Notifications pages are saved at once to `team.json` in the project and **apply the next time the lead starts work** (the round in progress is not affected). Switching a reviewer off is strict: calls to it are refused from then on. Skills and devices are rules written for the lead; it follows them, but nothing enforces them technically yet.
 
 **A few notes:**
-- The dashboard refreshes every 2 seconds. It runs only on your own computer and does not go online. The only files it can change are `00_idea/idea.md` and `team.json`; it can also create a save point in `.savepoints/`.
+- The dashboard refreshes every 2 seconds. It runs only on your own computer; only if you set up phone notifications does it send notices to the service you chose. The only project files it can change are `00_idea/idea.md` and `team.json`; it can also create a save point in `.savepoints/`. The secrets for phone notifications are kept outside the project, in `~/.easy-auto-research/notify.json`.
+- Only one dashboard runs per project: starting it again says "already running" and opens it. A dashboard for another project moves to another port by itself (the terminal shows the address).
 - After changing the dashboard's code or updating the project, close the terminal window and start the dashboard again to get the new page.
 - The dashboard does not record what you type to Claude, nor the contents of files; it only records "who is using which tool on which file". The record is in the `.dashboard/` folder and can be deleted at any time.
-- If Claude changes `idea.md` while you are editing it on the dashboard, the dashboard reports the conflict and lets you choose which version to keep.
+- When the lead changes `idea.md` while you are not editing it, the dashboard shows the new text by itself. If you have unsaved edits when the lead changes it, the dashboard tells you under "Needs you" and in the tab title; you can look at the new version, switch to it (your draft is kept and can be brought back with one click), or keep yours and overwrite.
 - If you change the idea after research has started, remember to tell Claude "I changed the idea"; finished stages are not redone automatically.
 
 ---
@@ -196,18 +268,20 @@ STATUS.md                progress table and decision log
 使用说明.md / GUIDE.en.md  this guide, in Chinese and English
 00_idea/idea.md          ← the only file you have to fill in
 literature/              literature work (pdfs/ holds full texts)
-resources/               downloaded code, models, datasets; DOWNLOAD_LIST.md is the list waiting for your approval
+resources/               downloaded code, models, datasets; DOWNLOAD_LIST.md is the list waiting for your approval; skills_inbox/ is the quarantine for skills not yet installed
 theory/                  theorems and proofs
 experiments/             experiment code, results, figures
 paper/                   the paper (LaTeX)
 reviews/                 review comments from GPT / Gemini / ARS (outbox/ for you to paste to Gemini, inbox/ for Gemini's answers)
-tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead), savepoint.py (project save points), check_refs.py (reference check), check_claims.py (number provenance), ckpt.py (resumable experiments)
+tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead), savepoint.py (project save points), check_refs.py (reference check), check_claims.py (number provenance), ckpt.py (resumable experiments), board.py (Results page), ledger.py (usage), notify.py (notifications), skills.py (find, check and install skills), update.py (update the workflow)
+BOARD.json               the content of the Results page (written by the lead with tools/board.py)
+.workflow.json           which version of the workflow this project has (used when updating)
 .savepoints/             project save points, one zip each (generated automatically)
 team.json                team settings: language, outside reviewers on/off, equipped skills, enabled devices (changed on the dashboard; created the first time the dashboard opens)
 CHANGELOG.md             changes to the workflow itself
 启动面板.bat             double-click to open the dashboard (Windows)
-.claude/agents/          the roles of the 3 team members (edit the matching file to adjust a member's behaviour)
-.claude/commands/        the shortcut commands /kickoff /next /status /cross-review
+.claude/agents/          the team members' roles: literature, research, writing, and the skill scout (edit the matching file to adjust a member's behaviour)
+.claude/commands/        the shortcut commands /kickoff /next /status /cross-review /add-skill /loadout
 ```
 
 ---

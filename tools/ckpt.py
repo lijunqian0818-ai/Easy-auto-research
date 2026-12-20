@@ -426,11 +426,21 @@ def _has_step(row: dict, limit: float) -> bool:
     return isinstance(row.get("step"), (int, float)) and row["step"] > limit
 
 
+def _notify(exp: str, unit: str, status: str) -> None:
+    """Tell tools/notify.py, when the project has it, that a unit finished or failed. Whatever goes
+    wrong there (no such file, no network, a bug) is not the experiment's problem."""
+    try:
+        import notify
+        notify.run_event(exp, unit, status)
+    except Exception:
+        pass
+
+
 class Run:
     """One unit of an experiment: its folder, its checkpoints, its metrics and its result."""
 
     def __init__(self, exp: str, unit: str, config: dict, total: int | None = None, every_minutes: float = 10,
-                 every_steps: int | None = None, keep: int = 2):
+                 every_steps: int | None = None, keep: int = 2, device: str = ""):
         for name in (exp, unit):
             # Windows drops a final dot or space and keeps names like "con" for devices
             if (not isinstance(name, str) or not name or name in (".", "..") or _BAD_NAME.search(name)
@@ -445,7 +455,11 @@ class Run:
         # what goes into state.json is the config as plain JSON; run.config stays what the caller passed
         stored = json.loads(json.dumps(_stable(config)))
         self.state: dict = {"exp": exp, "unit": unit, "config": stored, "config_hash": self.hash, "status": "running",
-                            "step": 0, "started": now, "updated": now, "resumed_at": []}
+                            "step": 0, "started": now, "updated": now, "resumed_at": [],
+                            # active_seconds: how long the unit has really been running, added up over every
+                            # attempt (updated - started would also count the time it lay interrupted).
+                            # device: where it runs, e.g. an id from tools/inventory.py such as "local-gpu-0".
+                            "active_seconds": 0.0, "device": ""}
         if (self.dir / "state.json").is_file():
             try:
                 old = json.loads((self.dir / "state.json").read_text(encoding="utf-8"))
@@ -459,6 +473,11 @@ class Run:
             self.state.update(old)
             if not isinstance(self.state["resumed_at"], list):
                 self.state["resumed_at"] = []
+            active = self.state["active_seconds"]
+            if isinstance(active, bool) or not isinstance(active, (int, float)) or not 0 <= active < float("inf"):
+                self.state["active_seconds"] = 0.0
+        if device or not isinstance(self.state["device"], str):
+            self.state["device"] = str(device)  # not named this time: the device recorded earlier stays
         # Nothing is written here: looking at a unit (as sweep() does) must not change it.
         argv = _argv()
         self.state.update(total=total, every_minutes=every_minutes, command=_quote(argv), argv=argv, pid=os.getpid())
@@ -466,6 +485,7 @@ class Run:
         self._written = float("-inf")
         self._last_save, self._last_step = time.monotonic(), None
         self._tail_checked = self._claimed = False
+        self._ticked: float | None = None  # monotonic time up to which active_seconds is counted; None: not running
         self._metrics = None  # metrics.jsonl, kept open: opening it for every row costs most of a millisecond on Windows
 
     def _claim(self) -> None:
@@ -492,6 +512,8 @@ class Run:
             raise Busy(f"{self.exp}/{self.unit} 正由另一个还在运行的进程" + (f"（进程号 {pid}）" if pid else "") +
                        "处理，这里不动它；等它结束或先停掉它，再运行同一条命令。")
         self._claimed = True
+        if self._ticked is None:
+            self._ticked = time.monotonic()  # from here on this process is running the unit
 
     def __del__(self) -> None:
         try:  # a Run that was dropped without finish() lets go of its file
@@ -506,13 +528,19 @@ class Run:
         if self._claimed:
             self._claimed = False
             _unlock(self.dir)
+        self._ticked = None  # not running any more: time after this is not the unit's
 
     # ------------------------------------------------------------ state.json
 
     def _beat(self, force: bool = False, **changes) -> None:
         """Refresh the heartbeat. A failed write must not stop the experiment."""
-        self.state.update(changes, updated=time.time(), pid=os.getpid())
-        if force or time.monotonic() - self._written >= HEARTBEAT_SECONDS:
+        tick = time.monotonic()
+        # Add the time since the last beat of this process. A run that is killed loses at most the
+        # seconds since its last written beat, and the time it then lies interrupted is never counted.
+        active = self.state["active_seconds"] + (tick - self._ticked if self._ticked is not None else 0.0)
+        self._ticked = tick
+        self.state.update(changes, updated=time.time(), pid=os.getpid(), active_seconds=active)
+        if force or tick - self._written >= HEARTBEAT_SECONDS:
             try:
                 atomic_json(self.dir / "state.json", self.state)
                 self._written = time.monotonic()
@@ -527,6 +555,7 @@ class Run:
         atomic_json(self.dir / "result.json", result)
         self._beat(True, status="done")
         self._release()
+        _notify(self.exp, self.unit, "done")
 
     def fail(self, error: str) -> None:
         try:
@@ -535,6 +564,7 @@ class Run:
             return  # the unit belongs to a live process, or cannot be written at all: nothing to record
         self._beat(True, status="failed", error=str(error))
         self._release()
+        _notify(self.exp, self.unit, "failed")
 
     def __enter__(self) -> "Run":
         return self
@@ -740,7 +770,8 @@ class Run:
 
 def sweep(exp: str, grid: dict[str, list], seeds: list[int], **run_kwargs) -> Iterator[Run]:
     """One Run per (grid point x seed) that is not finished yet, always in the same order.
-    Pass config={...} for settings shared by every unit; they are part of each unit's config."""
+    Pass config={...} for settings shared by every unit; they are part of each unit's config.
+    Pass device="local-gpu-0" (or any name) to record where the units run; it is not part of the config."""
     shared = run_kwargs.pop("config", None) or {}
     for values in itertools.product(*grid.values()):
         for seed in seeds:

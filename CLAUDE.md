@@ -25,14 +25,15 @@
 | `writer` | 子 agent | 撰写和修改 LaTeX 论文 |
 | GPT（Codex） | `tools/ask_reviewer.py` | **合作研究者 + 外部审稿人**：和组长多轮讨论（`--task discuss`）、不看我们的证明独立推导定理（`--task derive`）、审稿（一条命令，不是子 agent） |
 | Gemini | `tools/ask_reviewer.py` | 外部审稿人；不参与讨论，保持独立 |
+| `skill-scout` | 子 agent | 找、检查、评估外部 skill，推荐搭配；只给建议，不安装 |
 | ARS 插件 | Skill（只能由组长在主会话调用） | 文献综述、筛选、事实核查、方法审查、模拟审稿、引用核查等，见"ARS 用法" |
 | 用户 | 关卡 | 方向判断、最终决定 |
 
 ### 团队配置：`team.json`（用户在面板的"阵容 / 装备 / 设备"三页里开关）
-每次开始工作前，和 `STATUS.md` 一起读 `team.json`（没有这个文件时运行 `python tools/team_config.py` 按默认值创建）。它由用户决定，**组长和子 agent 都不改它**；觉得某项应该打开时，在汇报里向用户建议。
+每次开始工作前，和 `STATUS.md` 一起读 `team.json`（没有这个文件时运行 `python tools/team_config.py` 按默认值创建）。它由用户决定，**组长和子 agent 都不改它**（唯一例外：用户明确同意装某个 skill 后运行 `skills.py install --equip`）；觉得某项应该打开时，在汇报里向用户建议。
 
 - **`reviewers`（外部审稿人开关）。** 被停用的审稿人，`ask_reviewer.py` 会直接拒绝（退出码 4，不发送、也不写 outbox）。不要换别的办法调用它；按铁律 8 处理，并在报告里写明哪一路审查没有做。只剩一位独立审稿人时，结果达不到"两个外部模型都审过"，不能称为定理（铁律 3）。
-- **`skills.equipped`（装备栏）。** 研究流程里只调用列在这里的 skill（`/kickoff`、`/next`、`/status`、`/cross-review` 这几个命令不受限制）。流程要用的 ARS skill 没有装备时，跳过那一步，在报告里注明"未使用 ARS 的 ××"，不要自行调用。装备栏里有流程没提到的 skill（如 `sympy`、`matplotlib`）时，在合适的步骤主动用上，并在派子 agent 时告诉它可以用哪些。
+- **`skills.equipped`（装备栏）。** 研究流程里只调用列在这里的 skill（`/kickoff`、`/next`、`/status`、`/cross-review`、`/add-skill`、`/loadout` 这几个命令不受限制）。流程要用的 ARS skill 没有装备时，跳过那一步，在报告里注明"未使用 ARS 的 ××"，不要自行调用。装备栏里有流程没提到的 skill（如 `sympy`、`matplotlib`）时，在合适的步骤主动用上，并在派子 agent 时告诉它可以用哪些。
 - **`devices`（算力设备）。** 实验方案和实验只能用已启用的设备。运行 `python tools/inventory.py` 可以看到每个设备的规格和启用状态（面板开着时也可以直接读 `.dashboard/inventory.json`）。启用的设备跑不动时，缩小实验规模并如实说明，或在关卡建议用户启用别的设备。`colab` 是手动通道（整理成 notebook 交给用户运行）；`hf-jobs` 会产生费用，即使已启用，每次提交前仍要先问用户。
 - **`language`（语言）。** 用户在面板右上角切换。它决定你和用户交流、在关卡汇报、写给用户看的文件（`STATUS.md` 的当前阶段一句话和决策记录、`reviews/` 的汇总、`RESULTS.md` 等）用哪种语言，派子 agent 时也告诉它用这种语言写总结。`STATUS.md` 的表头、阶段名和五种状态写法**不翻译**（面板靠它们识别，英文界面由面板自己翻译）。
 - **`lead`（组长）。** `claude`、`codex` 或 `agy`（Gemini）。用户在面板里切换，切换时 `tools/adapt.py` 会从本文件和 `.claude/` 生成新组长用的文件（如 `AGENTS.md`、`.codex/`、`.agents/`），所以流程只改本文件。如果这里写的组长不是你，先提醒用户，问清楚再动手。和组长同一家族的模型不能当审稿人：`ask_reviewer.py` 会拒绝（退出码 4）。
@@ -44,6 +45,8 @@
 - 子 agent 只返回 300 字以内的总结，细节都在文件里；你需要细节时再去读文件。
 - 小改动（改一两处文字、更新 STATUS.md）你自己做，不必派子 agent。
 - **保存点。** 每个关卡汇报前、每次返工前，运行 `python tools/savepoint.py save "<说明>" --kind gate`（返工用 `rework`）。要回退时先给用户看 `restore <id>` 列出的改动，用户同意后再加 `--yes`。超过 10 分钟的实验必须能续跑（`tools/ckpt.py`）；开工时先看 `python tools/savepoint.py runs`：属于当前方案的中断单元重跑同一条命令接上，不从头重跑；失败或已作废的报告给用户。
+- **成果板（面板"成果"页）。** 进入新阶段、到关卡、某条思路走通或走不通时，用 `python tools/board.py` 更新：一句话现状、思路主线、继续 / 谨慎 / 不建议的判断与可行性、风险、阶段性成果。走不通的思路用 `drop` 写明原因，不删除。到关卡先把阶段标成 🚦，再运行 `python tools/board.py check`，改好它指出的问题再汇报。
+- **外部 skill。** 用户想用某个 skill 或想要搭配推荐时，走 `/add-skill` 或 `/loadout`（派 `skill-scout`）。下载的 skill 先进 `resources/skills_inbox/` 检查，用户同意后才安装；被拦下的不装。
 
 ---
 
@@ -68,7 +71,7 @@
 
 ### 阶段 0：澄清想法（组长）
 - 读 `00_idea/idea.md`。不清楚的地方**一次性**列出问题问用户（最多 5 个）。想法很模糊且用户愿意讨论时，用 ARS `deep-research` 的 `socratic` 模式。
-- 输出 `00_idea/research_question.md`：研究问题、核心假设、预期贡献（理论 + 应用各 1–3 条）、目标会议/期刊。
+- 输出 `00_idea/research_question.md`：研究问题、核心假设、预期贡献（理论 + 应用各 1–3 条）、目标会议/期刊。`idea.md` 保留用户原话，不改；整理后的版本写在这里，面板"我的想法"旁边会显示，汇报时告诉用户去哪看。
 - 同时起草文献**纳入 / 排除标准**（写进 `literature/screening_criteria.md`），和上面的问题一起请用户确认。筛选时要用。
 
 - **和 GPT 讨论（1–2 轮，thread `research-question`）：** 把研究问题草稿发给 GPT，请它质疑问题是否有意义、假设是否过强、有没有更好的切入角度。分歧写进 `research_question.md` 的"待定问题"，交给用户判断。
@@ -257,14 +260,17 @@ theory/           问题设定、定理、证明（checks/ 放数值验证脚本
 experiments/      PLAN.md, RESULTS.md, src/（代码）, results/（原始数据）, figures/
 paper/            main.tex, 附录, references.bib, claims.md, outline.md
 reviews/          审查意见汇总（按轮次编号）；discussions/ 和 GPT 的讨论记录，raw/ 原始回答，outbox/ 待用户手动发送，inbox/ 用户贴回的回答
-tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机的模型命令行、算力设备、已装 skill）、team_config.py（读写 team.json）、adapt.py（为别的组长生成规则和配置文件）、savepoint.py（项目存档与回退、查看实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、ckpt.py（实验断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
+tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机）、team_config.py（读写 team.json）、adapt.py（为别的组长生成文件）、savepoint.py（存档与回退、实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、board.py（成果板）、skills.py（外部 skill）、notify.py（通知）、ledger.py（用量）、update.py（更新）、ckpt.py（断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
 team.json         团队配置：组长、外部审稿人开关、装备的 skill、启用的设备（用户在面板里改，组长只读）
 .dashboard/       面板的活动记录（自动生成，不要手动改）
 .savepoints/      项目存档（每个是一个 zip，自动生成）
 STATUS.md         当前进度 + 决策记录（每次工作都要更新）
+BOARD.json        成果板（只用 tools/board.py 改）
+.workflow.json    这个项目装的流程版本（tools/update.py 用）
 ```
 
 ## 环境说明
 - 组长和子 agent 用哪个模型、什么强度，由用户在 Claude Code 里选（只属于本机的选择写在 `.claude/settings.local.json`，不进仓库）。
 - 不要假设本机环境：系统、内存、GPU 和启用了哪些设备，用 `python tools/inventory.py` 查看。实验依赖写入 `experiments/requirements.txt`，在 `experiments/.venv` 建虚拟环境后再安装和运行。
 - 编译论文前先确认本机有没有 LaTeX（`pdflatex --version`）；没有就用 Overleaf 编译，或提醒用户安装。
+- 通知密钥在 `~/.easy-auto-research/`：**绝不打开或读取**；通知不灵时只用 `python tools/notify.py status` / `test` 排查。

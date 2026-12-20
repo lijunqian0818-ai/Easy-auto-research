@@ -33,8 +33,9 @@ class Sandbox(unittest.TestCase):
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="ear-test-"))
-        for name in ("CLAUDE.md", "STATUS.md"):
-            shutil.copy(ROOT / name, self.tmp / name)
+        shutil.copy(ROOT / "CLAUDE.md", self.tmp / "CLAUDE.md")
+        # the untouched progress file as shipped, not this folder's own (which changes once research starts)
+        shutil.copy(ROOT / "tools" / "templates" / "STATUS.md", self.tmp / "STATUS.md")
         shutil.copytree(ROOT / ".claude", self.tmp / ".claude")
         (self.tmp / "tools").mkdir()
         self._saved = [(team_config, "PATH", team_config.PATH), (team_config, "ROOT", team_config.ROOT),
@@ -175,7 +176,10 @@ class Adapt(Sandbox):
             self.assertTrue(agent["name"] and agent["description"] and agent["developer_instructions"].strip())
             self.assertRegex(agent["name"], r"^[a-z0-9_]+$")
             names.add(agent["name"])
-        self.assertEqual(names, {"literature_scout", "researcher", "writer"})
+        # one Codex agent per team member in .claude/agents (the team grew a skill-scout), always the core three
+        members = {p.stem.replace("-", "_") for p in (self.tmp / ".claude" / "agents").glob("*.md")}
+        self.assertEqual(names, members)
+        self.assertLessEqual({"literature_scout", "researcher", "writer"}, names)
         hooks = json.loads((self.tmp / ".codex" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
         self.assertIn("SubagentStop", hooks)
         self.assertFalse(hooks["Stop"][0]["hooks"][0]["async"], "Stop must run in the foreground or Codex drops it")
@@ -213,6 +217,16 @@ class Adapt(Sandbox):
         self.assertGreaterEqual(len(result["removed"]), 10)
         for leftover in ("AGENTS.md", ".codex", ".agents"):
             self.assertFalse((self.tmp / leftover).exists(), leftover)
+
+    def test_hooks_call_the_projects_own_recorder(self):
+        """Not the copy next to adapt.py: that may be a plugin's copy, which records into the wrong folder and goes away."""
+        import re
+        hook = (self.tmp / "tools" / "dashboard_hook.py").resolve()
+        for lead, rel in (("codex", ".codex/hooks.json"), ("agy", ".agents/hooks.json")):
+            adapt.apply(lead)
+            paths = re.findall(r'python \\"([^"\\]+)\\"', (self.tmp / rel).read_text(encoding="utf-8"))
+            self.assertTrue(paths, lead)
+            self.assertEqual({Path(p).resolve() for p in paths}, {hook}, lead)
 
     def test_second_run_changes_nothing(self):
         adapt.apply("codex")
@@ -392,9 +406,12 @@ class Hook(Sandbox):
     def test_the_script_always_exits_zero(self):
         """Recording must never get in the agent's way, whatever arrives on stdin."""
         import subprocess
+        # a copy in the sandbox: the script finds its project from where it lies, and must not write into this one's .dashboard/
+        hook = self.tmp / "tools" / "dashboard_hook.py"
+        shutil.copy(ROOT / "tools" / "dashboard_hook.py", hook)
         for raw in (b"", b"not json", b"[1,2,3]", b"\xff\xfe"):  # none of these is an event, so nothing is written
-            p = subprocess.run([sys.executable, str(ROOT / "tools" / "dashboard_hook.py"), "--host", "codex"],
-                               input=raw, capture_output=True, timeout=30)
+            p = subprocess.run([sys.executable, str(hook), "--host", "codex"],
+                               input=raw, capture_output=True, timeout=30, cwd=self.tmp)
             self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b"", b""), raw)
 
 
@@ -564,7 +581,7 @@ class NewProject(unittest.TestCase):
                     "tools/dashboard.py", "tools/templates/STATUS.md", "resources/approved.txt", "paper/references.bib",
                     "reviews/inbox/.gitkeep", "experiments/src/.gitkeep"):
             self.assertTrue((dest / rel).is_file(), rel)
-        for rel in ("team.json", ".dashboard", ".git", "AGENTS.md", ".codex", ".claude/settings.local.json"):
+        for rel in ("team.json", ".dashboard", ".git", "AGENTS.md", ".codex", ".claude/settings.local.json", "tests", ".github"):
             self.assertFalse((dest / rel).exists(), rel)
         self.assertFalse(list(dest.rglob("__pycache__")))
         self.assertEqual((dest / "STATUS.md").read_bytes(), (ROOT / "tools" / "templates" / "STATUS.md").read_bytes())

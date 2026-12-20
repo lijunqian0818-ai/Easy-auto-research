@@ -43,3 +43,13 @@ AGENTS.md
 
 # 论文全文 PDF：有版权，不放进公开仓库。arXiv 的可用 tools/fetch_resource.py 重新下载
 literature/pdfs/*.pdf
+
+# 更新流程（tools/update.py）时放在你改过的文件旁边、等你合并的新版本
+*.new
+
+# 下载后还没检查、没装的外部 skill（隔离区，可能没有许可证或不安全）
+resources/skills_inbox/
+
+# 成果板损坏时留的备份和写入中的临时文件
+BOARD.json.bad*
+.BOARD.json.*.tmp

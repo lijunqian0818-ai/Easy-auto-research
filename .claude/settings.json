@@ -7,6 +7,12 @@
       "PowerShell(python tools/ask_reviewer.py *)",
       "PowerShell(python tools/search_resources.py *)",
       "PowerShell(python tools/fetch_resource.py *)"
+    ],
+    "deny": [
+      "Read(~/.easy-auto-research)",
+      "Read(~/.easy-auto-research/**)",
+      "Bash(*.easy-auto-research*)",
+      "PowerShell(*.easy-auto-research*)"
     ]
   },
   "hooks": {
@@ -15,7 +21,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -27,7 +33,31 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -39,7 +69,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -51,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -64,7 +94,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -77,7 +107,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -89,7 +119,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }
@@ -101,7 +131,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; python3 \"${CLAUDE_PROJECT_DIR}/tools/dashboard_hook.py\" ; exit 0",
             "async": true,
             "timeout": 10
           }

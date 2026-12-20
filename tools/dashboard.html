@@ -31,6 +31,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }  /* a class that sets display must not show a hidden element */
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--font); }
   main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
@@ -69,7 +70,7 @@
   @media (max-width: 860px) { .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* team */
-  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
   .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface-2); min-width: 0; }
   .card.busy { background: var(--surface); border-color: var(--run); }
   .card .top { display: flex; align-items: center; gap: 8px; }
@@ -111,18 +112,42 @@
   @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #conflict { display: none; margin-bottom: 8px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--text); }
-  #conflict button { margin-left: 8px; }
+  #conflict { display: none; margin-bottom: 8px; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--text);
+              border: 1px solid var(--warn); }
+  #conflict .act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .subtabs { display: flex; gap: 2px; flex-wrap: wrap; }
+  .subtabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: none;
+                    padding: 4px 10px; color: var(--text-2); font-size: 13px; }
+  .subtabs button:hover { background: var(--surface-2); }
+  .subtabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 5px; vertical-align: middle; }
+  pre.doc { margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+            font: 13.5px/1.6 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 560px; overflow: auto; }
+  pre.doc.emptydoc { color: var(--text-3); }
+  #peek { margin-top: 8px; }
+  #peek pre.doc { max-height: 320px; background: var(--surface-2); }
+  #refinednote, #draftnote { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--run-bg); color: var(--text); max-width: none; }
+  #draftnote { background: var(--surface-2); }
+  .files .path button.linkish, button.linkish { border: 0; padding: 0; background: none; font: inherit; font-weight: 400; color: var(--accent);
+                    text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  button.linkish:hover { text-decoration: underline; }
+  #viewer { width: min(980px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+            background: var(--surface); color: var(--text); }
+  #viewer::backdrop { background: rgba(0, 0, 0, .35); }
+  #viewer .head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #viewer .body { padding: 12px 14px; overflow: auto; max-height: calc(88vh - 60px); }
+  #viewer pre.doc { max-height: none; }
+  #viewer img { max-width: 100%; height: auto; display: block; margin: 0 auto; background: #fff; }
   #offline { display: none; padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--text); margin-bottom: 14px; }
 
   /* first-run checklist */
-  .checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 18px; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 6px 18px; }
   .checks li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; padding: 4px 0; min-width: 0; }
   .checks .fix { grid-column: 2; color: var(--text-2); font-size: 12.5px; }
   .checks .what b { font-weight: 600; }
 
   /* pages */
-  .tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
   .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; background: none;
                  padding: 8px 16px; margin-bottom: -1px; color: var(--text-2); white-space: nowrap; }
   .tabs button:hover { background: var(--surface-2); }
@@ -132,7 +157,7 @@
   .help.warn { color: var(--warn); }
   .secbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
   .secbar h2 { margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; }
   #lang { align-self: center; }
   .card.on { background: var(--surface); border-color: var(--accent); }
   .card.dim .name, .card.dim .role, .card.dim .meta, .card.dim .note { opacity: .62; }
@@ -180,8 +205,8 @@
 
   /* save points */
   .runs { display: grid; gap: 8px; }
-  .run { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--surface-2); min-width: 0; }
-  .run.attn { border-color: var(--warn); background: var(--surface); }
+  .runs > .run { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--surface-2); min-width: 0; }
+  .runs > .run.attn { border-color: var(--warn); background: var(--surface); }
   .run .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .run .name { font-weight: 600; overflow-wrap: anywhere; }
   .bar { height: 6px; border-radius: 3px; background: var(--idle-bg); margin: 7px 0 5px; overflow: hidden; }
@@ -189,6 +214,72 @@
   .run .cmd { margin-top: 5px; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
   td .cmdline { user-select: all; overflow-wrap: anywhere; }
   #savelabel { min-width: 240px; }
+
+  /* results board */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .muted { color: var(--text-3); font-size: 12.5px; overflow-wrap: anywhere; }
+  .headline { font-size: 19px; font-weight: 650; line-height: 1.45; margin: 0 0 12px; overflow-wrap: anywhere; }
+  .vrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0; }
+  .vrow .lbl { color: var(--text-2); font-size: 13px; min-width: 4.5em; }
+  .vrow .why { flex: 1 1 260px; overflow-wrap: anywhere; }
+  .nextline { margin-top: 12px; overflow-wrap: anywhere; }
+  .needs { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: var(--warn-bg); border: 1px solid var(--warn); overflow-wrap: anywhere; }
+  ol.story { list-style: none; margin: 0 0 14px; padding: 0; }
+  ol.story li { position: relative; padding: 1px 0 14px 32px; min-height: 22px; overflow-wrap: anywhere; }
+  ol.story li::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; background: var(--line); }
+  ol.story li:last-child { padding-bottom: 0; }
+  ol.story li:last-child::before { display: none; }
+  ol.story .mark { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+                   font-size: 12px; background: var(--idle-bg); color: var(--idle); }
+  ol.story .num { color: var(--text-3); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  ol.story li.done .mark { background: var(--ok-bg); color: var(--ok); }
+  ol.story li.now .mark { background: var(--run); color: var(--surface); }
+  ol.story li.now .txt { font-weight: 600; }
+  ol.story li.dropped .txt { text-decoration: line-through; color: var(--text-3); }
+  .minor { font-size: 12.5px; font-weight: 600; color: var(--text-2); margin: 4px 0 8px; }
+  .stagehead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 16px 0 6px; }
+  .stagehead:first-child { margin-top: 0; }
+  .stagehead b { font-weight: 600; overflow-wrap: anywhere; }
+  .filelist { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12.5px; min-width: 0; }
+  .filelist .path, .filelist .linkish { font-family: var(--mono); font-size: 12px; }
+  .risk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .risk:last-child { border-bottom: 0; }
+  .risk .plan { grid-column: 2; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+  .risk .txt { overflow-wrap: anywhere; }
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .strip .hl { font-weight: 600; flex: 1 1 260px; overflow-wrap: anywhere; }
+  ul.plain { margin: 0 0 10px; padding-left: 18px; }
+  ul.plain li { margin: 2px 0; overflow-wrap: anywhere; }
+  table.num td.n, table.num th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.num tr.sum td { font-weight: 600; border-top: 1px solid var(--line); }
+  #bdead > summary { font-weight: 600; color: var(--text-2); font-size: 13px; }
+  #bdead .grid { margin-top: 10px; }
+  .tabs .dot { margin-left: 6px; }
+  .card ul.reasons, .card ul.loskills { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
+  .card ul.loskills li, .card ul.reasons li { margin: 2px 0; overflow-wrap: anywhere; }
+  .card details { margin-top: 8px; font-size: 12.5px; }
+
+  /* notifications */
+  .srow { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: 0; }
+  .srow .switch { margin-top: 1px; }
+  .srow .what { min-width: 0; flex: 1; }
+  .srow .what .meta { display: block; }
+  .field, .opts select.field { font: inherit; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg);
+           color: var(--text); min-width: 0; max-width: 100%; }
+  .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  select.field { padding: 4px 6px; }
+  .fieldrow { display: grid; gap: 4px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+  .pw { display: flex; gap: 6px; min-width: 0; }
+  .pw .field { flex: 1; width: 100%; font-family: var(--mono); font-size: 12.5px; }
+  ol.steps { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; color: var(--text-2); }
+  ol.steps li { margin: 2px 0; overflow-wrap: anywhere; }
+  .card.chan { display: flex; flex-direction: column; }
+  .card.chan .act { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
+  .nick .field { flex: 1 1 200px; max-width: 320px; }
+  #testresult { list-style: none; margin: 10px 0 0; padding: 0; }
+  #testresult li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 3px 0; overflow-wrap: anywhere; }
 
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; border-radius: 8px;
            background: var(--text); color: var(--bg); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
@@ -206,15 +297,86 @@
     <button class="small" id="lang"></button>
   </header>
 
-  <div id="offline" data-t>面板服务没有响应。请重新运行 <code>python tools/dashboard.py</code>（或双击"启动面板.bat"）。</div>
+  <div id="offline"><span id="offlinedown" data-t>面板服务没有响应。请重新运行 <code>python tools/dashboard.py</code>（或双击"启动面板.bat"）。</span><span id="offlineerr"></span></div>
 
   <nav class="tabs" role="tablist" data-t-label="面板页面">
     <button role="tab" data-tab="overview" aria-selected="true" data-t>总览</button>
+    <button role="tab" data-tab="board" aria-selected="false"><span data-t>成果</span><i class="dot" id="dot-board" hidden></i></button>
     <button role="tab" data-tab="team" aria-selected="false" data-t>阵容</button>
     <button role="tab" data-tab="gear" aria-selected="false"><span data-t>装备</span><span class="n" id="gearcount"></span></button>
     <button role="tab" data-tab="saves" aria-selected="false"><span data-t>存档</span><span class="n" id="savecount"></span></button>
     <button role="tab" data-tab="devices" aria-selected="false"><span data-t>设备</span><span class="n" id="devcount"></span></button>
+    <button role="tab" data-tab="notify" aria-selected="false" data-t>通知</button>
   </nav>
+
+  <div id="page-board" hidden>
+    <p class="muted" id="bnote" hidden></p>
+    <section id="bempty" hidden>
+      <h2 data-t>成果板还是空的</h2>
+      <p class="help" data-t>这一页会用大白话讲清楚研究走到了哪一步：现在的结论和建议、从想法到结果的思路、每个阶段拿到了什么、有哪些风险，以及到目前为止花了多少。</p>
+      <p class="help" data-t>它由组长来写：每到一个关卡（第一次通常是阶段 0“澄清想法”结束时），组长都会更新它。在那之前，下面只显示用量。</p>
+    </section>
+    <section id="bsec-verdict" hidden>
+      <div class="secbar"><h2 data-t>现在的结论</h2><span class="chip run" id="bfresh" hidden></span><span class="spacer"></span><span class="sub" id="bupdated"></span></div>
+      <div id="bverdict"></div>
+    </section>
+    <section id="bsec-story" hidden>
+      <h2 data-t>思路</h2>
+      <p class="help" data-t>从想法走到结果的几步：✓ 做完了，● 正在做，○ 还没做；划掉的是放弃了的步骤。</p>
+      <ol class="story" id="bstory"></ol>
+      <div id="bapproaches"></div>
+    </section>
+    <section id="bsec-outputs" hidden>
+      <h2 data-t>阶段性成果</h2>
+      <p class="help" data-t>每个阶段拿到了什么。点文件名可以直接在这里打开看（只读）。</p>
+      <div id="boutputs"></div>
+    </section>
+    <section id="bsec-risks" hidden>
+      <h2 data-t>风险</h2>
+      <div id="brisks"></div>
+    </section>
+    <section id="bsec-cost">
+      <div class="secbar"><h2 data-t>已经花了多少</h2><span class="spacer"></span><span class="sub" id="lstate"></span></div>
+      <ul class="plain" id="lplain"></ul>
+      <div class="tablewrap" id="lwrap" hidden>
+        <table class="num">
+          <thead><tr><th data-t>阶段</th><th class="n" data-t>模型请求</th><th class="n" data-t>新读入</th><th class="n" data-t>重复读取的上下文</th>
+            <th class="n" data-t>模型写出</th><th class="n" data-t>子任务</th><th class="n" data-t>审稿</th><th class="n" data-t>实验小时</th></tr></thead>
+          <tbody id="lrows"></tbody>
+        </table>
+      </div>
+      <p class="muted" data-t>“新读入”“重复读取的上下文”“模型写出”都是 token 数（模型读写文字的计量单位）。这里只有次数和数量，不是账单。</p>
+      <div class="muted" id="lcaveats"></div>
+    </section>
+    <section id="bsec-dead" hidden>
+      <details id="bdead"><summary><span data-t>走不通的路</span> <span class="n" id="bdeadcount"></span></summary>
+        <p class="help" style="margin:8px 0 0" data-t>放弃了的做法和撤回的成果都留在这里，不删除：不利的结果也是研究的一部分。</p>
+        <div class="grid" id="bdeadlist"></div>
+      </details>
+    </section>
+  </div>
+
+  <div id="page-notify" hidden>
+    <p class="help warn" id="nnote" hidden></p>
+    <section>
+      <h2 data-t>这个项目的提醒</h2>
+      <p class="help" data-t>团队自己干活时，一到需要你的时候（关卡等你决定、等你批准、实验跑完或出错），就在这台电脑上弹通知，也可以发到你的手机上。下面这些开关只对这个项目有效，保存在 team.json 里。</p>
+      <div id="nswitches"></div>
+      <h2 class="minor" style="margin-top:14px" data-t>提醒哪些事</h2>
+      <div id="nevents"></div>
+      <div class="nick"><label for="nick"><span data-t>消息里的项目名</span></label>
+        <input class="field" id="nick" maxlength="40" autocomplete="off" spellcheck="false" data-t-placeholder="不填时用“研究项目”">
+        <button class="small primary" id="nicksave" data-t>保存名字</button></div>
+      <p class="help" style="margin:8px 0 0" data-t>消息里只会有这个名字、阶段和发生了什么（比如“阶段 2 到关卡了”），绝不会有研究内容：想法、结果、文件名和数字都不会发出去。名字也请不要写研究内容。</p>
+    </section>
+    <section>
+      <div class="secbar"><h2 data-t>提醒渠道</h2><span class="spacer"></span><button class="small primary" id="ntest" data-t>发一条测试消息</button></div>
+      <p class="help" data-t>本机桌面通知不用设置。想在手机上收到，选一个渠道照着步骤做，一个就够。</p>
+      <p class="help" data-t>渠道的密钥（主题名、key、SPT、webhook 地址）只存在这台电脑上你自己的用户文件夹里（<code>~/.easy-auto-research/notify.json</code>），不在项目文件夹里，不会进存档、不会被上传，也不会交给任何模型。保存之后，面板不会再完整显示它们，只显示最后 4 位，方便你认出是哪一个。这些渠道对你在这台电脑上的所有项目都有效。</p>
+      <ul id="testresult" hidden></ul>
+      <div class="grid" id="channels" style="margin-top:10px"></div>
+    </section>
+  </div>
 
   <div id="page-team" hidden>
     <section>
@@ -236,6 +398,12 @@
   </div>
 
   <div id="page-gear" hidden>
+    <p class="muted" id="skillnote" hidden></p>
+    <section id="losec">
+      <div class="secbar"><h2 data-t>推荐搭配</h2><span class="spacer"></span><span class="sub" id="lofor"></span></div>
+      <div id="lobody"></div>
+    </section>
+    <p class="muted" id="gearinv" hidden></p>
     <section class="dropzone" id="slotzone">
       <div class="secbar"><h2 data-t>已装备</h2><span class="sub" id="slotcount"></span></div>
       <p class="help" data-t>组长在研究流程里只调用装备栏里的 skill。点背包里的"装备"，或把卡片拖到这里。改动在组长下一次开工时生效；这是写给组长的规则，目前没有技术上的拦截。</p>
@@ -250,6 +418,11 @@
         <input type="search" id="bagsearch" data-t-placeholder="搜索名称或说明" data-t-label="搜索 skill">
       </div>
       <div class="grid" id="bag"></div>
+    </section>
+    <section id="inboxsec" hidden>
+      <div class="secbar"><h2 data-t>待你决定的新技能</h2><span class="sub" id="inboxcount"></span></div>
+      <p class="help" data-t>这些 skill 是从网上下载来的，先放在隔离区 <code>resources/skills_inbox/</code> 里，还没有安装。它们是别人写的说明和代码，所以这里没有安装按钮：看完检查结果和技能管家的判断后，想装就在 Claude 里对组长说“装上它”并说出名字；不想要就说“不要它”。</p>
+      <div class="grid" id="inbox"></div>
     </section>
   </div>
 
@@ -279,6 +452,7 @@
       <div class="secbar"><h2 data-t>算力设备</h2><span class="spacer"></span><span class="sub" id="sysinfo"></span>
         <button class="small" id="rescan" data-t>重新探测</button></div>
       <p class="help" data-t>实验方案只会用到已启用的设备。停用 GPU 后，团队会把实验规模控制在其余设备能跑的范围内。</p>
+      <p class="muted" id="devinv" hidden></p>
       <div class="grid" id="devs"></div>
     </section>
   </div>
@@ -291,6 +465,11 @@
   <section id="todo" hidden>
     <h2 data-t>需要你处理</h2>
     <ul id="todolist"></ul>
+  </section>
+  <section id="boardstrip" hidden>
+    <h2 data-t>现在的结论</h2>
+    <div class="strip"><span class="hl" id="striphl"></span><span id="stripchip"></span>
+      <button class="small" data-act="goboard" data-t>看完整成果 →</button></div>
   </section>
 
   <section>
@@ -321,28 +500,71 @@
     </section>
   </div>
 
-  <section>
+  <section id="ideacard">
     <div class="ideabar">
-      <h2 style="margin:0"><span data-t>我的想法</span> <span class="path">00_idea/idea.md</span></h2>
+      <h2 style="margin:0" data-t>我的想法</h2>
+      <div class="subtabs" role="tablist" data-t-label="想法的三个版本">
+        <button role="tab" data-brief="idea" aria-selected="true"><span data-t>我的原话</span></button>
+        <button role="tab" data-brief="question" aria-selected="false"><span data-t>组长整理的研究问题</span><i class="dot" id="dot-question" hidden></i></button>
+        <button role="tab" data-brief="target" aria-selected="false"><span data-t>目标结果</span><i class="dot" id="dot-target" hidden></i></button>
+      </div>
       <span class="spacer"></span>
       <span class="sub" id="ideastate"></span>
-      <button id="reload" data-t>放弃修改</button>
-      <button class="primary" id="save" data-t>保存 (Ctrl+S)</button>
+      <span id="ideatools"><button id="reload" data-t>放弃修改</button>
+      <button class="primary" id="save" data-t>保存 (Ctrl+S)</button></span>
     </div>
-    <div id="conflict">
-      <span data-t>这个文件刚刚在磁盘上被改过（可能是 Claude 或你在别处改的），和你这里的修改冲突。</span>
-      <button id="takeDisk" data-t>用磁盘上的版本</button><button id="keepMine" data-t>保留我的并覆盖</button>
+    <div id="brief-idea">
+      <p class="help" id="refinednote" hidden><span data-t>组长已经把你的想法整理成了研究问题（比这里的原话新），在第二个标签“组长整理的研究问题”里。这里仍然是你自己的原话。</span>
+        <button class="small" id="gorefined" data-t>去看看</button></p>
+      <p class="help" id="draftnote" hidden><span id="draftmsg"></span>
+        <button class="small" id="restoreDraft" data-t>找回我的草稿</button> <button class="small" id="dropDraft" data-t>不要了</button></p>
+      <div id="conflict" role="alert">
+        <div id="conflictmsg"></div>
+        <div class="act"><button id="peekDisk" data-t>看看新版本</button><button id="takeDisk" data-t>换成新版本</button><button id="keepMine" data-t>保留我的并覆盖</button></div>
+      </div>
+      <div class="sub" style="margin-bottom:6px"><span class="path">00_idea/idea.md</span></div>
+      <textarea id="idea" spellcheck="false" autocomplete="off" readonly data-t-label="idea.md 的内容"></textarea>
+      <div id="peek" hidden><div class="sub" data-t>磁盘上的新版本（只读，你的修改还在上面的框里）：</div><pre class="doc" id="peektext"></pre></div>
+      <p class="sub" style="margin:8px 0 0" data-t>保存后直接写入文件，团队下次读取时就是新内容。研究已经开始后再改想法，请在 Claude 里说一声"我改了 idea"，否则已完成的阶段不会自动重做。</p>
     </div>
-    <textarea id="idea" spellcheck="false" data-t-label="idea.md 的内容"></textarea>
-    <p class="sub" style="margin:8px 0 0" data-t>保存后直接写入文件，团队下次读取时就是新内容。研究已经开始后再改想法，请在 Claude 里说一声"我改了 idea"，否则已完成的阶段不会自动重做。</p>
+    <div id="brief-question" hidden>
+      <div class="secbar"><span class="path">00_idea/research_question.md</span><span class="spacer"></span><span class="sub" id="when-question"></span></div>
+      <p class="help" data-t>组长根据你的原话整理出的研究问题、核心假设和预期贡献。这里只能看；想改，直接在 Claude 里告诉组长。</p>
+      <pre class="doc" id="text-question"></pre>
+    </div>
+    <div id="brief-target" hidden>
+      <div class="secbar"><span class="path">00_idea/target_paper.md</span><span class="spacer"></span><span class="sub" id="when-target"></span></div>
+      <p class="help" data-t>论文想得出的每一条结论、对应的图表、要多强的证据才算成立。这里只能看；想改，直接在 Claude 里告诉组长。</p>
+      <pre class="doc" id="text-target"></pre>
+    </div>
   </section>
   </div>
 </main>
+<dialog id="viewer" data-t-label="查看文件">
+  <div class="head"><span class="path" id="viewpath"></span><span class="spacer"></span><span class="sub" id="viewmeta"></span>
+    <button class="small" id="viewclose" data-t>关闭</button></div>
+  <div class="body"><div class="sub" id="viewnote" hidden></div><pre class="doc" id="viewtext" hidden></pre><img id="viewimg" alt="" hidden></div>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const arr = x => Array.isArray(x) ? x : [];  // a record from a file may miss a list, or hold something else there
+// Every request gives up after a while: one that hangs must never leave a part of the page waiting for ever.
+function fetchT(url, opts, ms) {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), ms || 20000) : 0;
+  return fetch(url, { cache: "no-store", ...(opts || {}), ...(ctl ? { signal: ctl.signal } : {}) }).finally(() => clearTimeout(timer));
+}
+// a GET whose answer is JSON: {ok, status, d}; d is null when the answer is not JSON
+async function getJSON(url, ms) {
+  const r = await fetchT(url, null, ms);
+  let d = null;
+  try { d = await r.json(); } catch (e) {}
+  return { ok: r.ok && d !== null, status: r.status, d };
+}
+const POST = { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" } };
 
 // ---- language: the page is written in Chinese; t() swaps in the English from tools/i18n.py ----
 let LANG = "zh", EN = {};
@@ -362,6 +584,7 @@ function applyLang() {
   document.querySelectorAll("[data-t-placeholder]").forEach(el => { el.placeholder = t(el.dataset.tPlaceholder); });
   document.querySelectorAll("[data-t-label]").forEach(el => el.setAttribute("aria-label", t(el.dataset.tLabel)));
   $("lang").textContent = LANG === "en" ? "中文" : "English";
+  setTitle();
 }
 
 const STATUS = {
@@ -389,7 +612,8 @@ const STAGE = {
 const TOOL = { Read: "读取", Write: "写入", Edit: "修改", Bash: "运行", PowerShell: "运行", Grep: "搜索", Glob: "查找文件",
                WebSearch: "网上搜索", WebFetch: "读网页", Agent: "派任务", Task: "派任务", Skill: "调用 skill", WaitAgent: "等队员完成",
                SubagentHandback: "提交结果" };
-const chip = ([cls, ico, label]) => `<span class="chip ${cls}">${ico}${esc(t(label))}</span>`;
+const chip = x => { const [cls, ico, label] = Array.isArray(x) ? x : STATUS.idle;  // an unknown state looks idle
+  return `<span class="chip ${cls}">${ico}${esc(t(label))}</span>`; };
 const OFF = ["", '<span class="ico">○</span>', "已停用"];
 
 function dur(s) {
@@ -422,13 +646,13 @@ function render(s) {
     ? t("最近一次活动：") + ago(s.tracking.last_event, now)
     : t("还没有收到活动记录（团队开始工作后才会有；新加的记录功能需要新开一个 Claude 会话才生效）");
 
-  $("todo").hidden = !s.todo.length;
-  $("todolist").innerHTML = s.todo.map(i => `<li>${esc(i.text)}</li>`).join("");
+  serverTodo = s.todo;
+  renderTodo();
 
   $("current").innerHTML = s.status.current ? `${t("当前：")}<b>${esc(s.status.current)}</b>` : "";
   $("stages").innerHTML = s.status.stages.map(st => `
     <div class="stage ${st.state === "active" ? "active" : st.state === "gate" ? "gate-wait" : ""}">
-      <div class="n">${t("阶段 {n}", { n: st.n })}</div>
+      <div class="n">${esc(t("阶段 {n}", { n: st.n }))}</div>
       <div class="name">${esc(st.name)}</div>
       ${chip(STAGE[st.state] || STAGE.todo)}
       ${st.gate ? `<div class="gate">${esc(t("之后是{gate}", { gate: st.gate }))}</div>` : ""}
@@ -457,7 +681,7 @@ function render(s) {
       ? `<div class="meta">${t("上一个任务：")}${esc(m.last.description)} · ${esc(t((STATUS[m.last.status] || STATUS.idle)[2]))} · ${ago(m.last.ended || m.last.started, now)}</div>` : "";
     return `<div class="card ${n ? "busy" : ""}">
       <div class="top"><span class="name">${esc(m.label)}</span><span class="spacer"></span>${chip(st)}</div>
-      <div class="role">${esc(m.role)}${m.count_done ? t(" · 已完成 {n} 个任务", { n: m.count_done }) : ""}</div>
+      <div class="role">${esc(m.role)}${m.count_done ? esc(t(" · 已完成 {n} 个任务", { n: m.count_done })) : ""}</div>
       ${jobs}${last}
     </div>`;
   }).join("");
@@ -473,84 +697,268 @@ function render(s) {
   }).join("");
 
   $("files").innerHTML = s.files.map(f =>
-    `<li><span class="path">${esc(f.path)}</span><span class="when">${ago(f.mtime, now)}</span></li>`).join("")
+    `<li><span class="path">${viewable(f.path) ? `<button class="linkish" data-act="view" data-id="${esc(f.path)}">${esc(f.path)}</button>` : esc(f.path)}</span>
+      <span class="when">${ago(f.mtime, now)}</span></li>`).join("")
     || `<li class="empty">${t("还没有文件。")}</li>`;
 }
 
-// keep <details> open across refreshes by not re-rendering while one is open
-async function tick(force) {
-  try {
-    const lang = LANG, r = await fetch(api("/api/state"), { cache: "no-store" });
-    const s = await r.json();
-    if (lang !== LANG) return;  // the language changed while this was on its way
-    lastState = s;
-    $("offline").style.display = "none";
-    if (force || !document.querySelector("#log details[open]")) render(s);
-  } catch (e) {
-    $("offline").style.display = "block";
+// ---- things waiting for the user: what the server found, plus what only this page knows ----
+let serverTodo = [];
+function clientTodo() {
+  const out = [];
+  if (pendingDisk) out.push({ text: t("idea.md 在 {time} 被改过（可能是组长改的），你这里还有没保存的修改。", { time: clock(pendingDisk.mtime || Date.now() / 1000) }), act: "goidea" });
+  return out;
+}
+function renderTodo() {
+  const items = [...clientTodo(), ...serverTodo];
+  $("todo").hidden = !items.length;
+  $("todolist").innerHTML = items.map(i => `<li>${esc(i.text)}${i.act
+    ? ` <button class="small" data-act="${esc(i.act)}">${esc(t("去处理"))}</button>` : ""}</li>`).join("");
+}
+const setTitle = () => { document.title = (pendingDisk ? "● " : "") + t("研究团队面板"); };
+
+// ---- read-only viewer for project files (text and pictures); other pages can call openFile(path) ----
+const VIEW_TEXT = /\.(md|txt|tex|bib|json|jsonl|csv|tsv|py|log|ya?ml)$/i, VIEW_IMAGE = /\.(png|jpe?g|gif)$/i;
+const viewable = p => VIEW_TEXT.test(p) || VIEW_IMAGE.test(p);
+async function openFile(path) {
+  const dlg = $("viewer"), note = $("viewnote"), pre = $("viewtext"), img = $("viewimg");
+  $("viewpath").textContent = path; $("viewmeta").textContent = "";
+  note.hidden = true; pre.hidden = true; img.hidden = true; img.removeAttribute("src"); pre.textContent = "";
+  if (!dlg.open) { try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); } }
+  const fail = msg => { note.textContent = msg; note.hidden = false; };
+  if (VIEW_IMAGE.test(path)) {
+    img.onerror = () => { img.hidden = true; fail(t("这张图片显示不了（可能太大、不存在或不允许查看）。")); };
+    img.onload = () => { img.hidden = false; };
+    img.src = "/api/image?path=" + encodeURIComponent(path);
+    return;
   }
+  try {
+    const r = await fetchT(api("/api/file?path=" + encodeURIComponent(path))), d = await r.json();
+    if (!r.ok) return fail(d.error || String(r.status));
+    pre.textContent = d.text; pre.hidden = false;  // shown as plain text, never as HTML
+    $("viewmeta").textContent = t("更新于 {when}", { when: ago(d.mtime, Date.now() / 1000) });
+    if (d.truncated) fail(t("文件很大，这里只显示前 400 KB。"));
+  } catch (e) { fail(t("读不到这个文件：面板服务没有响应")); }
+}
+$("viewclose").addEventListener("click", () => { const d = $("viewer"); if (d.close) d.close(); else d.removeAttribute("open"); });
+$("viewer").addEventListener("click", e => { if (e.target === $("viewer")) $("viewclose").click(); });
+
+// the bar at the top: down = no answer at all; otherwise the server's own plain sentence, or nothing
+function offline(down, said) {
+  $("offline").style.display = down || said ? "block" : "none";
+  $("offlinedown").hidden = !down;
+  $("offlineerr").textContent = down ? "" : said || "";
+}
+// one part of the page that fails to draw must not stop the others
+const safely = (fn, ...args) => { try { fn(...args); } catch (e) { console.error(e); } };
+// keep <details> open across refreshes by not re-rendering while one is open
+let ticking = false;
+async function tick(force) {
+  if (ticking && !force) return;
+  ticking = true;
+  const lang = LANG;
+  let a = null;
+  try { a = await getJSON(api("/api/state")); } catch (e) {}
+  ticking = false;
+  if (lang !== LANG) return;  // the language changed while this was on its way
+  if (!a) return offline(true);
+  const s = a.d;
+  if (!a.ok || !s || !s.status || !Array.isArray(s.members)) return offline(false, (s && s.error) || t("面板读取数据时出了错，几秒后会自动再试。"));
+  offline(false);
+  lastState = s;
+  if (force || !document.querySelector("#log details[open]")) safely(render, s);
+  safely(renderBoardPage);  // stage names and states come from here
 }
 
 // ---- idea editor ----
+// The file is followed by its version (a hash of its bytes, from the server), never by its time stamp.
+// Text the user has not saved is never overwritten: a change on disk then becomes a conflict they settle.
 const box = $("idea");
-let saved = "", baseMtime = 0, loaded = false;
+let saved = "", baseVersion = null, loaded = false, pendingDisk = null, warnedVersion = null;
+const lf = s => String(s ?? "").replace(/\r\n?/g, "\n");   // what a <textarea> does to its value
 const dirty = () => loaded && box.value !== saved;
+const DRAFT = "ideaDraft";
 
 function ideaState(msg) {
-  $("ideastate").textContent = msg || (!loaded ? "" : dirty() ? t("有未保存的修改") : t("已保存，和文件一致"));
+  $("ideastate").textContent = msg || (!loaded ? t("正在读取…") : pendingDisk ? t("磁盘上有新版本，你的修改还没保存")
+    : dirty() ? t("有未保存的修改") : t("已保存，和文件一致"));
   $("save").disabled = !dirty();
   $("reload").disabled = !dirty();
 }
+function clearConflict() {
+  pendingDisk = null;
+  $("conflict").style.display = "none"; $("peek").hidden = true;
+  renderTodo(); setTitle();
+}
 function adopt(d, msg) {
-  box.value = saved = d.content; baseMtime = d.mtime; loaded = true;
-  $("conflict").style.display = "none";
+  box.value = lf(d.content); saved = box.value;   // compare with what the box really holds
+  baseVersion = d.version; loaded = true;
+  box.readOnly = false;  // typing before the file was read would be overwritten by it, so the box opens only now
+  clearConflict();
   ideaState(msg);
 }
-async function loadIdea(msg) {
-  const r = await fetch("/api/idea", { cache: "no-store" });
-  adopt(await r.json(), msg);
+function conflict(d) {
+  pendingDisk = d;
+  $("conflictmsg").textContent = t("idea.md 在 {time} 被改过（可能是组长改的），你这里还有没保存的修改。你的修改还在框里，选一个处理办法：",
+                                   { time: clock(d.mtime || Date.now() / 1000) });
+  $("conflict").style.display = "block";
+  if (!$("peek").hidden) $("peektext").textContent = lf(d.content);
+  if (warnedVersion !== d.version) {  // once per new version on disk, wherever the user is looking
+    warnedVersion = d.version;
+    toast(t("idea.md 在磁盘上被改过，你这里还有没保存的修改：请到“我的想法”里选择怎么处理。"), true);
+  }
+  ideaState(); renderTodo(); setTitle();
 }
+async function fetchIdea() {
+  const r = await fetchT("/api/idea");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function loadIdea(msg) { adopt(await fetchIdea(), msg); }
+let watching = false;
 async function watchIdea() {
-  if (!loaded) return;
+  if (watching) return;
+  watching = true;
   try {
-    const d = await (await fetch("/api/idea", { cache: "no-store" })).json();
-    if (Math.abs(d.mtime - baseMtime) < 0.001) return;
-    if (!dirty()) adopt(d, t("文件在磁盘上有更新，已同步到这里"));
-    else if (d.content !== box.value) { $("conflict").style.display = "block"; pendingDisk = d; }
-    else { saved = d.content; baseMtime = d.mtime; ideaState(); }
-  } catch (e) {}
+    const d = await fetchIdea();
+    if (!loaded) adopt(d);                                  // the first read failed: this one recovers
+    else if (d.version === baseVersion) { if (pendingDisk) { clearConflict(); ideaState(); } }  // changed back
+    else if (!dirty() || box.value.trimEnd() === saved.trimEnd()) adopt(d, t("文件在磁盘上有更新，已同步到这里"));
+    else if (lf(d.content).trimEnd() === box.value.trimEnd()) { saved = lf(d.content); baseVersion = d.version; clearConflict(); ideaState(); }
+    else if (!pendingDisk || pendingDisk.version !== d.version) conflict(d);
+  } catch (e) { if (!loaded) ideaState(t("暂时读不到 idea.md，会自动再试")); }
+  watching = false;
 }
-let pendingDisk = null;
 async function saveIdea(force) {
-  if (!dirty() && !force) return;
+  if (!loaded || (!dirty() && !force)) return;
+  const text = box.value;
   ideaState(t("正在保存…"));
-  const r = await fetch("/api/idea", {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" },
-    body: JSON.stringify({ content: box.value, base_mtime: baseMtime, force: !!force }),
-  });
-  const d = await r.json();
-  if (r.status === 409) { pendingDisk = d; $("conflict").style.display = "block"; ideaState(t("没有保存：文件在磁盘上被改过")); return; }
+  let r, d;
+  try {
+    r = await fetchT("/api/idea", { ...POST, body: JSON.stringify({ content: text, base_version: baseVersion ?? "", force: !!force }) }, 60000);
+    d = await r.json();
+  } catch (e) { ideaState(t("保存失败：面板服务没有响应")); return; }
+  if (r.status === 409) { conflict(d); return; }
   if (!r.ok) { ideaState(t("保存失败：") + (d.error || r.status)); return; }
-  saved = box.value; baseMtime = d.mtime; $("conflict").style.display = "none";
+  saved = lf(d.content ?? text); baseVersion = d.version;
+  clearConflict();
   ideaState(t("已保存 ") + new Date().toLocaleTimeString(locale(), { hour12: false }));
 }
+
+// Drafts put aside by "换成新版本" stay in this browser until each is brought back or thrown away. A newer one
+// never replaces an older one: the last few are kept, newest last.
+function readDrafts() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) || "null"), list = Array.isArray(d) ? d : d ? [d] : [];
+    return list.filter(x => x && typeof x.text === "string");
+  } catch (e) { return []; }
+}
+function readDraft() { const list = readDrafts(); return list.length ? list[list.length - 1] : null; }
+function keepDraft(text) {
+  const one = { text, ts: Date.now() / 1000 }, list = [...readDrafts().filter(x => x.text !== text), one].slice(-5);
+  try { localStorage.setItem(DRAFT, JSON.stringify(list)); return true; } catch (e) {}
+  try { localStorage.setItem(DRAFT, JSON.stringify([...list.slice(-2)])); return true; } catch (e) { return false; }  // full: keep fewer
+}
+function dropDraft() {
+  try { const list = readDrafts(); list.pop(); if (list.length) localStorage.setItem(DRAFT, JSON.stringify(list)); else localStorage.removeItem(DRAFT); } catch (e) {}
+  showDraft();
+}
+function showDraft() {
+  const list = readDrafts(), d = list[list.length - 1];
+  $("draftnote").hidden = !d;
+  if (d) $("draftmsg").textContent = t("你在 {time} 没保存的草稿还留在这个浏览器里。", { time: day(d.ts) + clock(d.ts) })
+    + (list.length > 1 ? t("（还有 {n} 份更早的草稿，找回这份之后会接着显示。）", { n: list.length - 1 }) : "");
+}
+
 box.addEventListener("input", () => ideaState());
 $("save").addEventListener("click", () => saveIdea(false));
-$("reload").addEventListener("click", () => { if (confirm(t("放弃这里未保存的修改，重新读取文件？"))) loadIdea(t("已重新读取文件")); });
-$("takeDisk").addEventListener("click", () => pendingDisk ? adopt(pendingDisk, t("已换成磁盘上的版本")) : loadIdea());
+$("reload").addEventListener("click", () => { if (confirm(t("放弃这里未保存的修改，重新读取文件？"))) loadIdea(t("已重新读取文件")).catch(() => ideaState(t("现在读不到 idea.md，请过一会儿再点一次"))); });
+$("peekDisk").addEventListener("click", () => {
+  if (!pendingDisk) return;
+  $("peek").hidden = !$("peek").hidden;
+  $("peektext").textContent = lf(pendingDisk.content);
+});
+$("takeDisk").addEventListener("click", () => {
+  if (!pendingDisk) return;
+  if (!keepDraft(box.value) && !confirm(t("这个浏览器存不下你的草稿。仍然换成新版本、丢掉你的修改吗？"))) return;
+  adopt(pendingDisk, t("已换成新版本"));
+  showDraft();
+  toast(t("已换成新版本；你的草稿留在这个浏览器里，点“找回我的草稿”就能拿回来。"));
+});
 $("keepMine").addEventListener("click", () => saveIdea(true));
+$("restoreDraft").addEventListener("click", () => {
+  const d = readDraft();
+  if (!d || !loaded) return;
+  if (dirty() && box.value !== d.text && !confirm(t("用草稿替换框里现在没保存的内容？"))) return;
+  box.value = d.text;
+  dropDraft();
+  ideaState(t("草稿已放回框里，还没保存"));
+  box.focus();
+});
+$("dropDraft").addEventListener("click", () => { if (confirm(t("把这份草稿丢掉？丢掉后找不回来。"))) dropDraft(); });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveIdea(false); }
 });
 window.addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---- the idea card's tabs: the user's own words, and what the lead made of them (read only) ----
+let brief = null, briefTab = "idea";
+const BRIEF_KEYS = ["question", "target"];
+const seen = k => { try { return localStorage.getItem("briefSeen:" + k); } catch (e) { return null; } };
+const markSeen = (k, v) => { try { localStorage.setItem("briefSeen:" + k, v); } catch (e) {} };
+const hasText = f => !!(f && f.version && f.content.trim());
+function showBrief(k) {
+  briefTab = ["idea", ...BRIEF_KEYS].includes(k) ? k : "idea";
+  for (const name of ["idea", ...BRIEF_KEYS]) $("brief-" + name).hidden = name !== briefTab;
+  document.querySelectorAll(".subtabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.brief === briefTab)));
+  $("ideatools").hidden = briefTab !== "idea";
+  $("ideastate").hidden = briefTab !== "idea";
+  renderBrief();
+}
+function renderBrief() {
+  if (!brief) return;
+  const now = Date.now() / 1000;
+  const sel = getSelection(), selecting = el => sel && !sel.isCollapsed && el.contains(sel.anchorNode);
+  for (const k of BRIEF_KEYS) {
+    const f = brief[k], has = hasText(f), pre = $("text-" + k);
+    if (has && briefTab === k) markSeen(k, f.version);
+    $("dot-" + k).hidden = !has || seen(k) === f.version;
+    $("when-" + k).textContent = has ? t("更新于 {when}", { when: ago(f.mtime, now) }) + " · " + day(f.mtime) + clock(f.mtime) : "";
+    const text = has ? lf(f.content) : t("组长还没有写这个文件。阶段 0（澄清想法）结束时会有，到时这里会自动出现。");
+    pre.classList.toggle("emptydoc", !has);
+    if (pre.textContent !== text && !selecting(pre)) pre.textContent = text;  // leave it alone while the user selects text
+  }
+  const q = brief.question, i = brief.idea;
+  $("refinednote").hidden = !(hasText(q) && q.mtime > ((i && i.mtime) || 0));
+}
+async function loadBrief() {
+  try {
+    const r = await fetchT("/api/brief");
+    if (!r.ok) return;
+    const d = await r.json();
+    for (const k of BRIEF_KEYS) if (brief && (!d[k] || d[k].version === null)) d[k] = brief[k];  // unreadable just now: keep what was shown
+    brief = d;
+    renderBrief();
+  } catch (e) {}
+}
+document.querySelector(".subtabs").addEventListener("click", e => { const b = e.target.closest("button[data-brief]"); if (b) showBrief(b.dataset.brief); });
+$("gorefined").addEventListener("click", () => showBrief("question"));
+function goIdea() {
+  show("overview"); showBrief("idea");
+  $("ideacard").scrollIntoView({ behavior: "smooth", block: "start" });
+  try { box.focus({ preventScroll: true }); } catch (e) {}
+}
+function lookAgain() { if (document.visibilityState !== "hidden") { watchIdea(); loadBrief(); } }
+document.addEventListener("visibilitychange", lookAgain);
+window.addEventListener("focus", lookAgain);
 
 // ---- first-run checklist ----
 const READY = { ok: ["ok", '<span class="ico">✓</span>', "好了"], todo: ["warn", '<span class="ico">!</span>', "要处理"],
                 optional: ["", '<span class="ico">○</span>', "可选"] };
 async function loadReady() {
   try {
-    const lang = LANG, r = await (await fetch(api("/api/readiness"), { cache: "no-store" })).json();
-    if (lang !== LANG) return;
+    const lang = LANG, a = await getJSON(api("/api/readiness"), 60000), r = a.d;
+    if (lang !== LANG || !a.ok || !Array.isArray(r.items)) return;
     const open = r.items.filter(i => i.state !== "ok");
     $("ready").hidden = open.length === 0;
     $("readysum").textContent = r.ready ? t("必需的都好了，下面是可选项") : t("还有 {n} 项要处理", { n: r.items.filter(i => i.state === "todo").length });
@@ -561,19 +969,22 @@ async function loadReady() {
 }
 
 // ---- pages ----
-const TABS = ["overview", "team", "gear", "saves", "devices"];
+const TABS = ["overview", "board", "team", "gear", "saves", "devices", "notify"];
 function show(tab) {
   if (!TABS.includes(tab)) tab = "overview";
   for (const name of TABS) $("page-" + name).hidden = name !== tab;
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
   if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+  if (tab === "board") { markBoard(); loadBoard(); }
+  else if (tab === "gear") loadSkills();
+  else if (tab === "notify") loadNotify();
 }
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); });
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 
 // ---- line-up, equipment, devices: all of it is the one settings file, team.json ----
 let lastState = null, inv = null, conf = null, saving = false, dragging = null, drawn = "";
-let bagFilter = "all", bagQuery = "", langPending = false;
+let bagFilter = "all", bagQuery = "", langPending = false, langSeeded = false;
 const FLOW = new Set(["academic-research-skills:deep-research", "academic-research-skills:sr-screener",
                       "academic-research-skills:academic-paper", "academic-research-skills:academic-paper-reviewer"]);
 const CAUTION = { "academic-research-skills:academic-pipeline": "它是另一套完整流程，会和这里的阶段、关卡冲突" };
@@ -678,14 +1089,16 @@ function renderGear() {
   const q = bagQuery.trim().toLowerCase();
   const list = inv.skills.filter(s => (bagFilter === "all" || s.source === bagFilter)
     && (!q || (s.name + " " + s.description + " " + s.source_label).toLowerCase().includes(q)));
+  const near = nearSkills(), nameOf = id => (byId[id] ? byId[id].name : String(id).split(":").pop());
   $("bag").innerHTML = list.map(s => {
-    const on = eq.includes(s.id);
+    const on = eq.includes(s.id), like = near[s.id] || [];
     return `<div class="card skill ${on ? "on" : ""}" draggable="true" data-id="${esc(s.id)}" title="${esc(s.description)}">
       ${mono(s.name)}
       <div class="body">
         <div class="name">${esc(s.name)}</div>
         <div><span class="tag">${esc(s.source_label)}</span>
-          ${FLOW.has(s.id) ? ` <span class="tag flow">${t("流程用到")}</span>` : ""}${CAUTION[s.id] ? ` <span class="tag warn">${t("不建议")}</span>` : ""}</div>
+          ${FLOW.has(s.id) ? ` <span class="tag flow">${t("流程用到")}</span>` : ""}${CAUTION[s.id] ? ` <span class="tag warn">${t("不建议")}</span>` : ""}${like.length
+            ? ` <span class="tag" tabindex="0" title="${esc(t("和这些功能相近：") + like.map(nameOf).join(", "))}">${t("功能相近")}</span>` : ""}</div>
         <div class="desc">${esc(CAUTION[s.id] ? t(CAUTION[s.id]) + t("。") : "")}${esc(s.description || t("（没有说明）"))}</div>
         <div class="act"><button class="small ${on ? "" : "primary"}" data-act="${on ? "unequip" : "equip"}" data-id="${esc(s.id)}"
           ${!on && full ? `disabled title="${esc(t("装备栏已满"))}"` : ""}>${on ? t("卸下") : t("装备", null, "verb")}</button></div>
@@ -714,29 +1127,53 @@ function renderDevices() {
 
 function renderSettings(force) {
   if (!conf || dragging) return;
-  const key = JSON.stringify([conf, inv && inv.ts, bagFilter, bagQuery, !!lastState, LANG]);
+  const key = JSON.stringify([conf, inv && inv.ts, bagFilter, bagQuery, !!lastState, LANG, skillsData && skillsData.overlaps]);
   if (!force && key === drawn) return;
   drawn = key;
-  renderTeam();
-  if (inv) { renderGear(); renderDevices(); }
+  safely(renderTeam);
+  if (inv) { safely(renderGear); safely(renderDevices); }
+  safely(renderNotifySwitches);
+  safely(renderSkillsExtra);
 }
 async function loadConf() {
   if (saving) return;
   try {
-    const lang = LANG, d = await (await fetch(api("/api/config"), { cache: "no-store" })).json();
-    if (lang !== LANG || saving) return;
+    const lang = LANG, a = await getJSON(api("/api/config")), d = a.d;
+    if (lang !== LANG || saving || !a.ok || !d.config) return;
     conf = d;
+    // none chosen yet: the language this page shows goes into team.json, so notifications and the tools use it too
+    if (!langPending && !conf.config.language && !langSeeded) seedLanguage();
     // the language saved in team.json wins over this browser's guess
     if (!langPending && conf.languages.includes(conf.config.language) && conf.config.language !== LANG) return setLang(conf.config.language);
     renderSettings();
   } catch (e) {}
 }
-async function loadInv(refresh) {
+// Once per page: the server writes it only while team.json still has no language, so a choice is never overwritten.
+async function seedLanguage() {
+  langSeeded = true;
   try {
-    const lang = LANG, d = await (await fetch(api("/api/inventory" + (refresh ? "?refresh=1" : "")), { cache: "no-store" })).json();
+    const r = await fetchT(api("/api/language"), { ...POST, body: JSON.stringify({ language: LANG }) }, 20000);
+    const d = await r.json();
+    if (!r.ok) { langSeeded = false; return; }  // tried again at the next load
+    if (d.config && !saving && !langPending) { conf = d; renderSettings(); }
+    if (d.saved) loadAll();  // the tools' sentences come again, now in this language
+  } catch (e) { langSeeded = false; }
+}
+let invBusy = false, invFailed = false;
+function invNote() {
+  const msg = inv ? "" : invFailed ? t("探测这台电脑时出了错，过一会儿会自动再试。") : t("正在探测这台电脑上的 skill 和设备…");
+  for (const id of ["gearinv", "devinv"]) { $(id).hidden = !msg; $(id).textContent = msg; }
+}
+async function loadInv(refresh) {
+  if (invBusy) return;
+  invBusy = true;
+  try {
+    const lang = LANG, a = await getJSON(api("/api/inventory" + (refresh ? "?refresh=1" : "")), 120000), d = a.d;
     if (lang !== LANG) return;
-    inv = d; renderSettings();
-  } catch (e) { toast(t("探测失败：面板服务没有响应"), true); }
+    if (a.ok && Array.isArray(d.skills) && Array.isArray(d.devices) && Array.isArray(d.providers)) { inv = d; invFailed = false; renderSettings(); }
+    else { invFailed = true; if (refresh) toast(t("探测失败：") + ((d && d.error) || a.status), true); }
+  } catch (e) { invFailed = true; if (refresh) toast(t("探测失败：面板服务没有响应"), true); }
+  finally { invBusy = false; invNote(); }
 }
 async function change(mutate, done) {
   if (!conf || saving) return;
@@ -744,7 +1181,7 @@ async function change(mutate, done) {
   mutate(next);
   saving = true;
   try {
-    const r = await fetch(api("/api/config"), { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" }, body: JSON.stringify(next) });
+    const r = await fetchT(api("/api/config"), { ...POST, body: JSON.stringify(next) }, 60000);
     const d = await r.json();
     if (d.config) conf = d;
     const sw = d.switched;
@@ -779,7 +1216,7 @@ function renderSaves(d) {
     const progress = r.total ? `${r.step} / ${r.total} (${Math.round(r.percent ?? 100 * r.step / r.total)}%)` : t("第 {n} 步", { n: r.step ?? 0 });
     return `<div class="run ${stuck ? "attn" : ""}">
       <div class="top"><span class="name">${esc(r.exp)} / ${esc(r.unit)}</span><span class="spacer"></span>
-        <span class="meta">${esc(progress)} · ${t("已保存 {n} 次", { n: r.checkpoints ?? 0 })} · ${ago(r.updated, now)}</span>${chip(RUN[r.status] || STATUS.idle)}</div>
+        <span class="meta">${esc(progress)} · ${esc(t("已保存 {n} 次", { n: r.checkpoints ?? 0 }))} · ${esc(ago(r.updated, now))}</span>${chip(RUN[r.status] || STATUS.idle)}</div>
       ${r.total ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, r.percent ?? 100 * r.step / r.total))}%"></i></div>` : ""}
       ${r.error ? `<div class="cmd">${t("出错：")}${esc(r.error)}</div>` : ""}
       ${stuck && r.command ? `<div class="cmd">${t("接着跑：")}<code class="cmdline">${esc(r.command)}</code></div>` : ""}
@@ -789,7 +1226,7 @@ function renderSaves(d) {
   const py = d.python || "python";
   const saves = d.savepoints.map(s => `<tr><td class="t">${day(s.created)}${clock(s.created)}</td>
       <td>${esc(s.label && s.label !== s.kind ? s.label : "—")}</td><td>${esc(t(KIND[s.kind] || s.kind))}</td><td>${esc(s.stage || "")}</td>
-      <td class="d">${mb(s.bytes || 0)} · ${t("{n} 个文件", { n: s.n_files ?? 0 })}</td>
+      <td class="d">${esc(mb(s.bytes || 0))} · ${esc(t("{n} 个文件", { n: s.n_files ?? 0 }))}</td>
       <td><code class="cmdline">${esc(py)} tools/savepoint.py restore ${esc(s.id)}</code></td></tr>`).join("");
   if (selecting) return;
   if (runs !== runsHtml) $("runs").innerHTML = runsHtml = runs;
@@ -799,16 +1236,15 @@ async function loadSaves() {
   if (savesBusy || document.visibilityState === "hidden") return;  // one request at a time, none for a tab nobody is looking at
   savesBusy = true;
   try {
-    const lang = LANG, d = await (await fetch(api("/api/savepoints"), { cache: "no-store" })).json();
-    if (lang === LANG && d.savepoints) renderSaves(d);
+    const lang = LANG, a = await getJSON(api("/api/savepoints")), d = a.d;
+    if (lang === LANG && a.ok && Array.isArray(d.savepoints) && Array.isArray(d.runs)) renderSaves(d);
   } catch (e) {}
   savesBusy = false;
 }
 $("savenow").addEventListener("click", async () => {
   $("savenow").disabled = true;
   try {
-    const r = await fetch(api("/api/savepoint"), { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" },
-                                                   body: JSON.stringify({ label: $("savelabel").value }) });
+    const r = await fetchT(api("/api/savepoint"), { ...POST, body: JSON.stringify({ label: $("savelabel").value }) }, 600000);
     const d = await r.json();
     const left = r.ok ? d.saved.skipped : [];
     toast(!r.ok ? t("没有存档：") + (d.error || r.status)
@@ -818,14 +1254,507 @@ $("savenow").addEventListener("click", async () => {
   $("savenow").disabled = false;
 });
 
+// ---- redraw one part of a page only when its HTML changed, and give focus back to the control that had it ----
+const drawnHtml = new Map();
+function put(id, html) {
+  const el = $(id);
+  if (!el || drawnHtml.get(id) === html) return;
+  const a = document.activeElement, had = a && a !== document.body && el.contains(a)
+    ? (a.id ? "#" + a.id : a.dataset && a.dataset.act ? [a.dataset.act, a.dataset.id] : null) : null;
+  const opened = [...el.querySelectorAll("details[data-keep]")].filter(d => d.open).map(d => d.dataset.keep);
+  el.innerHTML = html;
+  drawnHtml.set(id, html);
+  for (const d of el.querySelectorAll("details[data-keep]")) if (opened.includes(d.dataset.keep)) d.open = true;
+  if (had) {
+    const again = typeof had === "string" ? el.querySelector(had)
+      : [...el.querySelectorAll("[data-act]")].find(x => x.dataset.act === had[0] && x.dataset.id === had[1]);
+    if (again) try { again.focus({ preventScroll: true }); } catch (e) {}
+  }
+}
+const selectingIn = el => { const sel = getSelection(); return !!(sel && !sel.isCollapsed && el.contains(sel.anchorNode)); };
+const ICO = s => `<span class="ico">${s}</span>`;
+const when = ts => day(ts) + clock(ts);
+// a project file as a button that opens the read-only viewer; other paths stay plain text
+const fileLinks = files => (files || []).map(p => viewable(p)
+  ? `<button class="linkish path" data-act="view" data-id="${esc(p)}">${esc(p)}</button>` : `<span class="path">${esc(p)}</span>`).join("");
+
+// ---- results board: the lead's plain story of where the research stands (BOARD.json, read only) ----
+const ADVICE = { go: ["ok", ICO("✓"), "建议继续"], careful: ["warn", ICO("!"), "谨慎推进"],
+                 stop: ["bad", ICO("✕"), "不建议继续"], unknown: ["", ICO("?"), "还没有判断"] };
+const FEAS = { high: ["ok", "", "高"], medium: ["warn", "", "中"], low: ["bad", "", "低"], unknown: ["", "", "还不清楚"] };
+const RISK = { high: ["bad", ICO("!"), "高风险"], medium: ["warn", ICO("!"), "中风险"], low: ["", ICO("·"), "低风险"] };
+const APPROACH = { trying: ["run", ICO("…"), "正在尝试"], works: ["ok", ICO("✓"), "行得通"], paused: ["", ICO("⏸"), "暂停了"],
+                   dropped: ["bad", ICO("✕"), "放弃了"] };
+const STEP = { done: ["✓", "做完了"], now: ["●", "正在做"], todo: ["○", "还没做"], dropped: ["✕", "放弃了"] };
+const BOARD_PARTS = ["bsec-verdict", "bsec-story", "bsec-outputs", "bsec-risks", "bsec-dead"];
+let board = null, boardBusy = false, boardLocked = false, boardErr = "", ledger = null, ledgerBusy = false, freshUntil = 0;
+const boardExists = b => !!(b && (b.updated || b.headline || arr(b.storyline).length || arr(b.outputs).length || arr(b.approaches).length || arr(b.risks).length));
+const stageList = () => lastState && lastState.status.stages.length ? lastState.status.stages
+  : [0, 1, 2, 3, 4, 5, 6].map(n => ({ n, name: "", state: "todo" }));
+const seenBoard = () => { try { return Number(localStorage.getItem("boardSeen") || 0); } catch (e) { return 0; } };
+
+function verdictHtml(b) {
+  const v = b.verdict || {}, nx = b.next || {};
+  return `<div class="headline">${esc(b.headline || t("组长还没有写一句话总结。"))}</div>
+    <div class="vrow"><span class="lbl">${t("建议")}</span>${chip(ADVICE[v.advice] || ADVICE.unknown)}<span class="why">${esc(v.why)}</span></div>
+    <div class="vrow"><span class="lbl">${t("可行性")}</span>${chip(FEAS[v.feasibility] || FEAS.unknown)}<span class="why">${esc(v.feasibility_why)}</span></div>
+    ${v.updated ? `<div class="meta">${esc(t("这是阶段 {n} 时的判断", { n: v.as_of_stage }))} · ${esc(t("更新于 {when}", { when: when(v.updated) }))}</div>` : ""}
+    ${nx.text ? `<div class="nextline"><b>${t("下一步：")}</b>${esc(nx.text)}</div>` : ""}
+    ${nx.needs_you ? `<div class="needs"><b>${t("需要你做的：")}</b>${esc(nx.needs_you)}</div>` : ""}`;
+}
+function storyHtml(b) {
+  return arr(b.storyline).map((s, i) => { const [mark, word] = Object.hasOwn(STEP, s.state) ? STEP[s.state] : STEP.todo;
+    return `<li class="${esc(s.state)}"><span class="mark" aria-hidden="true">${mark}</span><span class="sr">${t(word)}: </span>`
+      + `<span class="txt"><span class="num">${i + 1}.</span>${esc(s.text)}</span>${s.state === "now" ? ` <span class="chip run">${t("我们在这里")}</span>` : ""}</li>`;
+  }).join("");
+}
+function approachCard(a) {
+  return `<div class="card"><div class="top"><span class="name">${esc(a.title || a.id)}</span><span class="spacer"></span>${chip(APPROACH[a.status] || APPROACH.trying)}</div>
+    ${a.idea ? `<div class="note"><b>${t("做法：")}</b>${esc(a.idea)}</div>` : ""}
+    ${a.result ? `<div class="note"><b>${t("结果：")}</b>${esc(a.result)}</div>` : ""}
+    ${a.status === "dropped" ? `<div class="note"><b>${t("为什么放弃：")}</b>${esc(a.why_dropped || t("（没有写原因）"))}</div>` : ""}
+    ${arr(a.evidence).length ? `<div class="filelist"><span class="meta">${t("依据：")}</span>${fileLinks(a.evidence)}</div>` : ""}</div>`;
+}
+function outputCard(o, b) {
+  const from = o.approach && arr(b.approaches).find(a => a.id === o.approach), by = o.replaced_by && arr(b.outputs).find(x => x.id === o.replaced_by);
+  const gone = o.status === "replaced" ? ["", ICO("↻"), "已被替代"] : o.status === "withdrawn" ? ["warn", ICO("✕"), "已撤回"] : null;
+  return `<div class="card"><div class="top"><span class="name">${esc(o.title || o.id)}</span><span class="spacer"></span>${gone ? chip(gone) : ""}</div>
+    ${gone ? `<div class="meta">${esc(t("阶段 {n}", { n: o.stage }))}</div>` : ""}
+    ${o.summary ? `<div class="note">${esc(o.summary)}</div>` : ""}
+    ${gone ? `<div class="note"><b>${t("原因：")}</b>${esc(o.why || t("（没有写原因）"))}</div>` : ""}
+    ${by ? `<div class="note">${esc(t("换成了：{title}", { title: by.title || by.id }))}</div>` : ""}
+    ${from ? `<div class="meta">${esc(t("来自做法：{title}", { title: from.title || from.id }))}</div>` : ""}
+    ${arr(o.files).length ? `<div class="filelist">${fileLinks(o.files)}</div>` : ""}</div>`;
+}
+function outputsHtml(b) {
+  const current = arr(b.outputs).filter(o => o.status === "current");
+  return stageList().map(st => {
+    const mine = current.filter(o => o.stage === st.n);
+    return `<div class="stagehead"><b>${esc(t("阶段 {n}", { n: st.n }))}${st.name ? " · " + esc(st.name) : ""}</b>${chip(STAGE[st.state] || STAGE.todo)}</div>
+      ${mine.length ? `<div class="grid">${mine.map(o => outputCard(o, b)).join("")}</div>` : `<div class="muted">${t("这个阶段还没有成果。")}</div>`}`;
+  }).join("");
+}
+function risksHtml(b) {
+  return arr(b.risks).map(r => `<div class="risk">${chip(RISK[r.level] || RISK.medium)}<span class="txt">${esc(r.text)}</span>
+    ${r.plan ? `<span class="plan">${t("怎么应对：")}${esc(r.plan)}</span>` : ""}</div>`).join("")
+    || `<div class="muted">${t("组长没有列出风险。")}</div>`;
+}
+
+function markBoard() {
+  if (!board || !board.updated) return;
+  const looking = !$("page-board").hidden && document.visibilityState !== "hidden", seen = seenBoard();
+  if (looking && board.updated > seen) {
+    if (seen) freshUntil = Date.now() + 60000;  // the first visit ever is not "news"
+    try { localStorage.setItem("boardSeen", String(board.updated)); } catch (e) {}
+  }
+  $("dot-board").hidden = looking || board.updated <= seenBoard();
+  $("bfresh").textContent = t("刚刚更新");
+  $("bfresh").hidden = Date.now() > freshUntil;
+}
+function renderStrip() {
+  const has = boardExists(board);
+  $("boardstrip").hidden = !has;
+  if (!has) return;
+  $("striphl").textContent = board.headline || t("组长还没有写一句话总结。");
+  put("stripchip", chip(ADVICE[board.verdict.advice] || ADVICE.unknown));
+}
+function renderBoardPage() {
+  renderStrip(); markBoard();
+  if (!board) { $("bnote").hidden = !boardErr; $("bnote").textContent = boardErr; return renderLedger(); }
+  if (selectingIn($("page-board")) || $("viewer").open) return;  // never pull text away from under the user
+  const b = board, has = boardExists(b);
+  const notes = [boardErr, b.available === false ? b.note : "", b.damaged ? t("BOARD.json 坏了，读不出来；组长下次写入时会先留一份备份再重新开始。") : "",
+    boardLocked ? t("BOARD.json 暂时读不了（可能正被别的程序占用），这里显示的是上一次读到的内容。") : "",
+    b.available !== false && b.note ? b.note : "",
+    arr(b.problems).length ? t("成果板可能过期：") + b.problems.join(" ") : ""].filter(Boolean);
+  $("bnote").hidden = !notes.length;
+  $("bnote").textContent = notes.join(" ");
+  $("bempty").hidden = has;
+  for (const id of BOARD_PARTS) $(id).hidden = !has;
+  if (has) {
+    $("bupdated").textContent = b.updated ? t("成果板更新于 {when}", { when: when(b.updated) }) : "";
+    put("bverdict", verdictHtml(b));
+    $("bstory").hidden = !arr(b.storyline).length;
+    put("bstory", storyHtml(b));
+    const live = arr(b.approaches).filter(a => a.status !== "dropped");
+    put("bapproaches", live.length ? `<h3 class="minor">${t("正在用的做法")}</h3><div class="grid">${live.map(approachCard).join("")}</div>`
+      : arr(b.storyline).length ? "" : `<div class="muted">${t("组长还没有写思路。")}</div>`);
+    put("boutputs", outputsHtml(b));
+    put("brisks", risksHtml(b));
+    const dropped = arr(b.approaches).filter(a => a.status === "dropped"), gone = arr(b.outputs).filter(o => o.status !== "current");
+    $("bsec-dead").hidden = !(dropped.length + gone.length);
+    $("bdeadcount").textContent = `(${dropped.length + gone.length})`;
+    put("bdeadlist", [...dropped.map(approachCard), ...gone.map(o => outputCard(o, b))].join(""));
+  }
+  renderLedger();
+}
+async function loadBoard() {
+  if (boardBusy || document.visibilityState === "hidden") return;
+  boardBusy = true;
+  try {
+    const lang = LANG, a = await getJSON(api("/api/board")), d = a.d;
+    if (lang !== LANG) return;
+    if (a.ok && Array.isArray(d.storyline)) {
+      boardLocked = !!d.unreadable && !!board;  // locked for a moment: keep showing what was read before
+      if (!boardLocked) board = d;
+      boardErr = "";
+    } else boardErr = (d && d.error) || t("面板读取数据时出了错，几秒后会自动再试。");
+  } catch (e) { boardErr = t("读不到成果板：面板服务没有响应。"); }
+  finally { boardBusy = false; }
+  safely(renderBoardPage);
+}
+
+// ---- what has been used so far (tools/ledger.py): counts only, never money ----
+const count = n => new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 }).format(Number(n) || 0);
+function ledgerRow(label, part, cls) {
+  const tok = part.tokens || {}, tasks = part.tasks || {};
+  const reviews = arr(part.reviews).reduce((a, r) => a + (Number(r && r.count) || 0), 0);
+  const hours = arr(part.experiments).reduce((a, u) => a + (Number(u && u.hours) || 0), 0);
+  return `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(label)}</td><td class="n">${count(tok.requests)}</td>
+    <td class="n">${count((tok.input || 0) + (tok.cache_write || 0))}</td><td class="n">${count(tok.cache_read)}</td><td class="n">${count(tok.output)}</td>
+    <td class="n">${count(tasks.subagents)}</td><td class="n">${count(reviews)}</td><td class="n">${hours ? hours.toFixed(1) : "0"}</td></tr>`;
+}
+function renderLedger() {
+  const L = ledger;
+  if (!L) return;
+  $("lstate").textContent = L.scanning ? t("正在统计…") : L.updated ? t("统计于 {when}", { when: when(L.updated) }) : "";
+  put("lplain", arr(L.plain).map(s => `<li>${esc(s)}</li>`).join("") || `<li>${t("还没有统计到用量。")}</li>`);
+  const stages = arr(L.stages);
+  $("lwrap").hidden = !stages.length;
+  put("lrows", stages.map(s => ledgerRow(s.label || s.stage || "", s)).join("") + (stages.length > 1 ? ledgerRow(t("合计"), L.total || {}, "sum") : ""));
+  const notes = [L.note, ...arr((L.coverage || {}).notes), ...arr(L.caveats)].filter(Boolean);
+  put("lcaveats", notes.map(c => `<div>${esc(c)}</div>`).join(""));
+}
+async function loadLedger() {
+  if (ledgerBusy || document.visibilityState === "hidden") return;
+  ledgerBusy = true;
+  try {
+    const lang = LANG, a = await getJSON(api("/api/ledger")), d = a.d;
+    if (lang === LANG && a.ok && Array.isArray(d.stages)) {
+      ledger = d;
+      if (!selectingIn($("page-board")) && !$("viewer").open) renderLedger();
+    }
+  } catch (e) {}
+  ledgerBusy = false;
+}
+
+// ---- skills: the lead's recommended loadouts, look-alike skills, and downloaded skills waiting in quarantine ----
+let skillsData = null, skillsBusy = false, skillsErr = "";
+const VET = { ok: ["ok", ICO("✓"), "通过"], caution: ["warn", ICO("!"), "要留意"], blocked: ["bad", ICO("✕"), "已拦下"] };
+const JUDGE = { fit: ["ok", "", "适合"], partial: ["warn", "", "部分适合"], unfit: ["bad", "", "不适合"], duplicate: ["", "", "重复"] };
+const shortName = id => String(id).split(":").pop();
+function nearSkills() {
+  const out = {};
+  for (const g of (skillsData && skillsData.overlaps) || [])
+    for (const id of arr(g.skills)) out[id] = [...new Set([...(out[id] || []), ...g.skills.filter(x => x !== id)])];
+  return out;
+}
+function licence(l) {
+  l = l || {};
+  return !l.from ? t("没有许可证") : l.id || t("看不出是哪种许可证");
+}
+function loadoutHtml(lo) {
+  const have = new Set(inv ? inv.skills.map(s => s.id) : []), eq = conf ? arr(conf.config.skills.equipped) : [];
+  const cards = arr(lo.loadouts).map((L, i) => {
+    const ids = arr(L.skills).map(s => s.id), ready = ids.filter(id => have.has(id));
+    const missing = ids.length - ready.length, off = ready.filter(id => !eq.includes(id)).length;
+    const plan = conf && inv ? loadoutPlan(L, lo) : null;  // what the button would equip: the loadout plus the workflow's skills
+    const inUse = !!plan && plan.next.length > 0 && plan.next.length === eq.length && plan.next.every(id => eq.includes(id));
+    const left = [missing ? t("{n} 个还没安装", { n: missing }) : "", off ? t("{n} 个还没装备", { n: off }) : ""].filter(Boolean).join(t("，"));
+    return `<div class="card ${inUse ? "on" : ""}"><div class="top"><span class="name">${esc(L.name)}</span><span class="spacer"></span>
+        ${inUse ? chip(["ok", ICO("✓"), "正在用"]) : ""}</div>
+      ${L.why ? `<div class="note">${esc(L.why)}</div>` : ""}
+      <ul class="loskills">${arr(L.skills).map(s => `<li><b>${esc(shortName(s.id))}</b>${have.has(s.id) ? "" : ` <span class="tag warn">${t("未安装")}</span>`}${
+        s.why ? ` <span class="meta">— ${esc(s.why)}</span>` : ""}</li>`).join("")}</ul>
+      <div class="meta" style="margin-top:6px">${left || t("都已安装并装备")}</div>
+      <div class="act"><button class="small ${inUse ? "" : "primary"}" data-act="useloadout" data-id="${i}"${inUse || !ready.length ? " disabled" : ""}>${t("用这套搭配")}</button></div>
+    </div>`;
+  }).join("");
+  const no = arr(lo.not_suitable);
+  return `<div class="grid">${cards}</div>${no.length ? `<details data-keep="nosuit" style="margin-top:10px"><summary>${esc(t("不适合这个想法的 skill（{n}）", { n: no.length }))}</summary>
+    <ul class="plain" style="margin-top:6px">${no.map(x => `<li><b>${esc(shortName(x.id))}</b>${x.why ? ` <span class="meta">— ${esc(x.why)}</span>` : ""}</li>`).join("")}</ul></details>` : ""}`;
+}
+function inboxCard(it) {
+  const v = it.vet, r = it.review, lic = v && v.licence && v.licence.from ? v.licence : it.licence;
+  return `<div class="card"><div class="top">${mono(it.name)}<span class="name">${esc(it.name)}</span></div>
+    <div class="meta" style="margin-top:6px">${t("来源：")}${esc(it.repo || t("不清楚"))} · ${t("许可证：")}${esc(licence(lic))}</div>
+    ${it.description ? `<div class="note">${esc(it.description)}</div>` : ""}
+    <div class="vrow" style="margin-top:8px"><span class="lbl">${t("机器检查")}</span>${v ? chip(VET[v.verdict] || VET.caution) : chip(["", ICO("–"), "还没检查"])}
+      ${v && v.stale ? `<span class="tag warn">${t("检查之后内容变过，要重新检查")}</span>` : ""}</div>
+    ${v && arr(v.reasons).length ? `<ul class="reasons">${v.reasons.map(x => `<li>${x.level === "blocked" ? "✕ " : "! "}${esc(x.text)}</li>`).join("")}</ul>` : ""}
+    <div class="vrow" style="margin-top:8px"><span class="lbl">${t("技能管家")}</span>${r ? chip(JUDGE[r.verdict] || JUDGE.partial) : chip(["", ICO("–"), "还没判断"])}</div>
+    ${r && r.why ? `<div class="note">${esc(r.why)}</div>` : ""}
+    ${r && r.instead_of ? `<div class="meta">${esc(t("可以代替：{id}", { id: shortName(r.instead_of) }))}</div>` : ""}
+    ${r && arr(r.for_stages).length ? `<div class="meta">${esc(t("用在阶段：{list}", { list: r.for_stages.join(", ") }))}</div>` : ""}
+  </div>`;
+}
+function renderSkillsExtra() {
+  const S = skillsData, note = [skillsErr, S && S.note].filter(Boolean).join(" ");
+  $("skillnote").hidden = !note;
+  $("skillnote").textContent = note;
+  if (!S) return put("lobody", `<p class="muted" style="margin:0">${t(skillsErr ? "读不到推荐搭配，过几秒会自动再试。" : "正在读取…")}</p>`);
+  const lo = S.loadout;
+  $("lofor").textContent = lo ? [lo.for ? t("为“{what}”推荐", { what: lo.for }) : "", lo.made ? t("推荐于 {when}", { when: String(lo.made).replace("T", " ").slice(0, 16) }) : ""]
+    .filter(Boolean).join(" · ") : "";
+  put("lobody", lo && arr(lo.loadouts).length ? loadoutHtml(lo)
+    : `<p class="help" style="margin:0">${t("还没有推荐搭配。想要的话，在 Claude 里对组长说“帮我配一套技能”（或输入 /loadout），它会按你的想法推荐几套。")}</p>`);
+  const inbox = arr(S.inbox);
+  $("inboxsec").hidden = !inbox.length;
+  $("inboxcount").textContent = inbox.length ? t("{n} 个", { n: inbox.length }) : "";
+  if (!selectingIn($("inboxsec"))) put("inbox", inbox.map(inboxCard).join(""));
+}
+async function loadSkills() {
+  if (skillsBusy || document.visibilityState === "hidden") return;
+  skillsBusy = true;
+  try {
+    const lang = LANG, a = await getJSON(api("/api/skills")), d = a.d;
+    if (lang !== LANG) return;
+    if (a.ok && Array.isArray(d.inbox)) { skillsData = d; skillsErr = ""; renderSettings(); }
+    else skillsErr = (d && d.error) || t("面板读取数据时出了错，几秒后会自动再试。");
+    safely(renderSkillsExtra);
+  } catch (e) { skillsErr = t("面板服务没有响应。"); safely(renderSkillsExtra); }
+  finally { skillsBusy = false; }
+}
+// The skills the stage workflow calls (CLAUDE.md: a step whose ARS skill is not equipped is skipped). The server
+// names them (team_config's defaults); a loadout file may name more under one of these keys.
+function workflowIds(lo) {
+  const ids = new Set(FLOW);
+  for (const x of arr(conf && conf.workflow)) if (typeof x === "string") ids.add(x);
+  for (const key of ["workflow", "workflow_skills", "keep", "required"])
+    for (const x of arr(lo && lo[key])) { const id = typeof x === "string" ? x : x && x.id; if (typeof id === "string") ids.add(id); }
+  return ids;
+}
+// What "use this loadout" equips: the loadout's installed skills, then the workflow skills that are equipped now and
+// that the loadout leaves out, as long as there is room. off: what is taken off; offFlow: workflow skills among them.
+function loadoutPlan(L, lo) {
+  const have = new Set(arr(inv && inv.skills).map(s => s.id)), now = arr(conf.config.skills.equipped), flow = workflowIds(lo);
+  const wanted = [...new Set(arr(L.skills).map(s => s && s.id).filter(id => typeof id === "string"))];
+  const ids = wanted.filter(id => have.has(id)).slice(0, conf.slots);
+  const kept = now.filter(id => flow.has(id) && !ids.includes(id)).slice(0, Math.max(0, conf.slots - ids.length));
+  const next = ids.concat(kept), off = now.filter(id => !next.includes(id));
+  return { next, kept, off, offFlow: off.filter(id => flow.has(id)), missing: wanted.filter(id => !have.has(id)).length };
+}
+function useLoadout(i) {
+  const lo = skillsData && skillsData.loadout, L = lo && arr(lo.loadouts)[i];
+  if (!L || !conf || !inv) return;
+  const plan = loadoutPlan(L, lo), names = ids => ids.map(shortName).join(t("、"));
+  const ask = [plan.off.length ? t("换上“{name}”这套搭配吗？会从装备栏卸下：{list}。", { name: L.name, list: names(plan.off) })
+                               : t("换上“{name}”这套搭配吗？装备栏里现在的 skill 都会留着。", { name: L.name })];
+  if (plan.offFlow.length) ask.push(t("其中 {list} 是研究流程要用的：卸下后，组长会跳过用到它们的步骤。", { list: names(plan.offFlow) }));
+  if (plan.kept.length) ask.push(t("研究流程要用的 {list} 会留在装备栏里。", { list: names(plan.kept) }));
+  if (!confirm(ask.join(LANG === "en" ? " " : ""))) return;
+  change(c => { c.skills.equipped = plan.next; },
+    t("已换成“{name}”这套搭配", { name: L.name }) + (plan.missing ? t("；其中 {n} 个还没安装，没有放进装备栏", { n: plan.missing }) : ""));
+}
+
+// ---- notifications: this project's switches live in team.json; the channels and their secrets in the user's home folder ----
+let notifyData = null, notifyBusy = false, nickDirty = false, notifyErr = "";
+const NFLAGS = [["phone", "手机提醒", "关掉后只在这台电脑上提醒，不发到手机。"],
+                ["sound", "声音", "电脑通知时响一声。"],
+                ["detail", "带上实验名", "实验的消息里写上实验和单元的名字（默认不写）。"]];
+const NEVENTS = [["gate", "关卡等你决定"], ["permission", "组长等你批准，或在等你回复"], ["run", "实验跑完、失败或中断"],
+                 ["lead_error", "组长出错停下（比如用量到了上限、登录失效）"]];
+const hour = h => String(h).padStart(2, "0") + ":00";
+function renderNotifySwitches() {
+  const n = conf && conf.config.notify;
+  if (!n) return;
+  const quiet = n.quiet[0] !== n.quiet[1], sel = (k, v) => `<select class="field" id="quiet${k}" data-quiet="${k}" aria-label="${esc(t(k ? "免打扰结束" : "免打扰开始"))}"${quiet ? "" : " disabled"}>
+    ${Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === v ? " selected" : ""}>${hour(h)}</option>`).join("")}</select>`;
+  const row = (act, id, on, label, help, extra) => `<div class="srow">${toggle(act, id, on, t(label))}
+    <span class="what"><b>${t(label)}</b>${extra || ""}${help ? `<span class="meta">${t(help)}</span>` : ""}</span></div>`;
+  put("nswitches", NFLAGS.slice(0, 2).map(([k, label, help]) => row("nflag", k, !!n[k], label, help)).join("")
+    + row("nquiet", "", quiet, "免打扰", "这段时间里，手机消息先攒着，结束后合成一条发出；电脑通知照常。",
+          ` ${sel(0, n.quiet[0])} – ${sel(1, n.quiet[1])}`)
+    + row("nflag", "detail", !!n.detail, NFLAGS[2][1], NFLAGS[2][2]));
+  put("nevents", NEVENTS.map(([k, label]) => row("nevent", k, n.events[k] !== false, label, "")).join(""));
+  const box = $("nick");
+  if (document.activeElement !== box && !nickDirty) box.value = n.nickname || "";
+  updateChannels();
+}
+
+const CHANNELS = [
+  { key: "desktop", name: "本机桌面通知", steps: ["不用设置，默认就是开着的。",
+      "Windows 上没弹出来：打开“设置 → 系统 → 通知”，允许 Windows PowerShell 发通知。",
+      "Mac 上没弹出来：打开“系统设置 → 通知”，允许“脚本编辑器”发通知。", "点上面的“发一条测试消息”试一下。"] },
+  { key: "ntfy", name: "ntfy（安卓和 iPhone 都能用）", fields: [["topic", "主题名"]], gen: true, steps: [
+      "在手机上安装 ntfy 应用（应用商店里搜 ntfy）。", "点“生成一个”，得到一个别人猜不到的主题名。",
+      "在 ntfy 应用里点“+”，订阅下面显示的地址。", "点“保存”，再发一条测试消息。"] },
+  { key: "bark", name: "Bark (iPhone)", fields: [["key", "Bark 的 key"]], steps: [
+      "在 iPhone 的 App Store 安装 Bark。", "打开 Bark，复制首页示例地址里 api.day.app/ 后面的那一串字符，那就是你的 key（整段地址粘进来也行）。",
+      "粘贴到下面，点“保存”。"] },
+  { key: "wxpusher", name: "微信（WxPusher）", fields: [["spt", "SPT（以 SPT_ 开头）"]], steps: [
+      "在电脑浏览器里打开 wxpusher.zjiecode.com，找到“极简推送（SPT）”的说明页。", "用微信扫页面上的二维码并关注，会收到你自己的 SPT。",
+      "把 SPT 粘贴到下面，点“保存”。"] },
+  { key: "feishu", name: "飞书机器人", fields: [["url", "webhook 地址"], ["secret", "签名密钥（没开“签名校验”就不填）"]], steps: [
+      "在飞书里建一个只有你自己的群（用已有的群也行）。", "打开群设置 → 群机器人 → 添加机器人 → 自定义机器人。",
+      "复制机器人的 webhook 地址；如果勾了“签名校验”，把密钥也复制下来。", "粘贴到下面，点“保存”。"] },
+  { key: "webhook", name: "通用 Webhook（企业微信、钉钉、Slack、Discord）", fields: [["url", "webhook 地址"]], preset: true, steps: [
+      "在企业微信、钉钉、Slack 或 Discord 的群里添加一个 webhook 机器人。", "复制它给你的 webhook 地址。",
+      "选对应的格式，粘贴地址，点“保存”。"] },
+];
+const PRESETS = [["text", "Slack (text)"], ["content", "Discord (content)"], ["msgtype-text", "企业微信、钉钉（msgtype）"]];
+const chanName = key => { const c = CHANNELS.find(x => x.key === key); return c ? t(c.name) : key; };
+function buildChannels() {
+  // built once per language; afterwards only switches, chips and hints change, so nothing the user types is lost
+  const kept = {};
+  document.querySelectorAll("#channels input, #channels select").forEach(el => { kept[el.id] = el.value; });
+  $("channels").innerHTML = CHANNELS.map(c => `<div class="card chan" id="ch-${c.key}">
+      <div class="top"><span class="name">${esc(t(c.name))}</span><span class="spacer"></span><span id="st-${c.key}"></span>
+        <button class="switch" role="switch" id="sw-${c.key}" aria-checked="false" aria-label="${esc(t(c.name))}" data-act="${c.key === "desktop" ? "nflag" : "chan"}" data-id="${c.key}"></button></div>
+      <ol class="steps">${c.steps.map(s => `<li>${esc(t(s))}</li>`).join("")}</ol>
+      ${(c.fields || []).map(([f, label]) => `<div class="fieldrow"><label for="in-${c.key}-${f}">${esc(t(label))}</label>
+        <div class="pw"><input class="field" type="password" id="in-${c.key}-${f}" autocomplete="off" spellcheck="false" data-chan="${c.key}">
+        <button class="small" data-act="reveal" data-id="in-${c.key}-${f}" aria-pressed="false">${t("显示")}</button></div></div>`).join("")}
+      ${c.preset ? `<div class="fieldrow"><label for="in-${c.key}-preset">${t("格式")}</label><select class="field" id="in-${c.key}-preset">
+        ${PRESETS.map(([v, label]) => `<option value="${v}">${esc(t(label))}</option>`).join("")}</select></div>` : ""}
+      ${c.gen ? `<div class="act" style="margin-top:8px"><button class="small" data-act="gentopic" data-id="ntfy">${t("生成一个")}</button></div>
+        <div class="meta" id="sub-ntfy" hidden></div>` : ""}
+      <div class="meta" id="hint-${c.key}" style="margin-top:6px"></div>
+      ${c.fields ? `<div class="act" style="margin-top:auto;padding-top:10px"><button class="small primary" data-act="chsave" data-id="${c.key}">${t("保存")}</button>
+        <button class="small" data-act="chclear" data-id="${c.key}">${t("删掉已保存的")}</button></div>` : ""}
+    </div>`).join("");
+  for (const [id, value] of Object.entries(kept)) if ($(id)) $(id).value = value;
+  presetShown = null;
+  showSubscribe();
+  updateChannels();
+}
+let presetShown = null;
+function updateChannels() {
+  const D = notifyData, n = conf && conf.config.notify;
+  if (!D) { $("nnote").hidden = !notifyErr; $("nnote").textContent = notifyErr; }
+  if (!D || !$("sw-desktop")) return;
+  const off = D.available === false;
+  for (const c of CHANNELS) {
+    const ch = D.channels[c.key] || {}, on = c.key === "desktop" ? !!(n ? n.desktop : ch.enabled) : !!ch.enabled;
+    const sw = $("sw-" + c.key);
+    sw.setAttribute("aria-checked", String(on));
+    sw.disabled = off && c.key !== "desktop";
+    put("st-" + c.key, chip(on && (ch.configured || c.key === "desktop") ? ["ok", ICO("✓"), "已打开"]
+      : ch.configured ? OFF : ["", ICO("○"), "还没设置"]));
+    const hint = c.key === "desktop" ? "" : ch.configured
+      ? t("已保存：{hint}", { hint: ch.hint || "…" }) + (c.key === "feishu" && ch.signed ? t("（也保存了签名密钥）") : "") : t("还没有保存。");
+    $("hint-" + c.key).textContent = hint;
+    $("ch-" + c.key).querySelectorAll("button:not(.switch), input, select").forEach(el => { el.disabled = off; });
+  }
+  const preset = $("in-webhook-preset"), saved = (D.channels.webhook || {}).preset;
+  if (preset && saved && saved !== presetShown && document.activeElement !== preset) { preset.value = saved; presetShown = saved; }
+  $("nnote").hidden = !(off || D.note || notifyErr || (n && !n.phone));
+  $("nnote").textContent = off ? D.note : [notifyErr, D.note, n && !n.phone ? t("这个项目的“手机提醒”是关着的：平时不会发到手机，只有测试消息会发。") : ""].filter(Boolean).join(" ");
+}
+function showSubscribe() {
+  const box = $("in-ntfy-topic"), sub = $("sub-ntfy");
+  if (!box || !sub) return;
+  const topic = box.value.trim(), ok = /^[A-Za-z0-9_-]{1,64}$/.test(topic);
+  sub.hidden = !ok;
+  sub.textContent = ok ? t("在 ntfy 应用里订阅这个地址：") + "https://ntfy.sh/" + topic : "";
+}
+async function loadNotify() {
+  if (notifyBusy || document.visibilityState === "hidden") return;
+  notifyBusy = true;
+  try {
+    const lang = LANG, a = await getJSON(api("/api/notify")), d = a.d;
+    if (lang !== LANG) return;
+    if (a.ok && d.channels && typeof d.channels === "object") { notifyData = d; notifyErr = ""; }
+    else notifyErr = (d && d.error) || t("面板读取数据时出了错，几秒后会自动再试。");
+  } catch (e) { notifyErr = t("面板服务没有响应。"); }
+  finally { notifyBusy = false; }
+  safely(updateChannels);
+}
+async function notifyPost(path, body) {
+  const r = await fetchT(api(path), { ...POST, body: body === undefined ? "" : JSON.stringify(body) }, path.endsWith("/test") ? 90000 : 30000);
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  return [r, d];
+}
+async function saveChannel(key, patch, done) {
+  try {
+    const [r, d] = await notifyPost("/api/notify", { [key]: patch });
+    if (!r.ok) return toast(t("没有保存：") + (d.error || r.status), true);
+    if (notifyData && d.channels) notifyData.channels = d.channels;
+    document.querySelectorAll(`#ch-${key} input`).forEach(el => { el.value = ""; el.type = "password"; });  // the secret leaves the page
+    document.querySelectorAll(`#ch-${key} [data-act="reveal"]`).forEach(b => { b.setAttribute("aria-pressed", "false"); b.textContent = t("显示"); });
+    showSubscribe(); updateChannels();
+    toast(done || t("已保存。密钥存在你的用户文件夹里，面板不会再完整显示它。"));
+  } catch (e) { toast(t("没有保存：面板服务没有响应"), true); }
+}
+function typed(key) {
+  const out = {};
+  document.querySelectorAll(`#ch-${key} input[data-chan]`).forEach(el => { const v = el.value.trim(); if (v) out[el.id.split("-").pop()] = v; });
+  return out;
+}
+function channelAction(act, key, b) {
+  const c = CHANNELS.find(x => x.key === key), ch = (notifyData && notifyData.channels[key]) || {};
+  if (!c) return;
+  if (act === "chan") {
+    const on = b.getAttribute("aria-checked") === "true", filled = typed(key), main = c.fields[0][0];
+    if (!on && !ch.configured && !filled[main]) return toast(t("先在下面填好并保存，这个渠道才能打开。"), true);
+    return saveChannel(key, on ? { enabled: false } : { ...filled, enabled: true }, on ? t("已关掉") : t("已打开"));
+  }
+  if (act === "chsave") {
+    const patch = typed(key);
+    if (c.preset) patch.preset = $("in-" + key + "-preset").value;
+    if (patch[c.fields[0][0]]) patch.enabled = true;  // a newly filled channel is switched on
+    if (!Object.keys(patch).length || (c.preset && Object.keys(patch).length === 1 && !ch.configured))
+      return toast(t("先填写再保存。"), true);
+    return saveChannel(key, patch);
+  }
+  if (act === "chclear") {
+    if (!ch.configured) return toast(t("这个渠道还没有保存过东西。"));
+    if (!confirm(t("删掉已保存的“{name}”设置吗？删掉后要重新填写。", { name: t(c.name) }))) return;
+    const patch = { enabled: false };
+    for (const [f] of c.fields) patch[f] = "";
+    return saveChannel(key, patch, t("已删掉"));
+  }
+}
+async function newTopic() {
+  try {
+    const [r, d] = await notifyPost("/api/notify/topic");
+    if (!r.ok || !d.topic) return toast(t("没能生成：") + (d.error || r.status), true);
+    const box = $("in-ntfy-topic");
+    box.value = d.topic; box.type = "text";
+    const b = document.querySelector('[data-act="reveal"][data-id="in-ntfy-topic"]');
+    if (b) { b.setAttribute("aria-pressed", "true"); b.textContent = t("隐藏"); }
+    showSubscribe();
+    toast(t("已生成。先在 ntfy 应用里订阅，再点“保存”。"));
+  } catch (e) { toast(t("没能生成：面板服务没有响应"), true); }
+}
+$("ntest").addEventListener("click", async () => {
+  const b = $("ntest"), list = $("testresult");
+  b.disabled = true; b.textContent = t("正在发送…");
+  try {
+    const [r, d] = await notifyPost("/api/notify/test");
+    const rows = Object.entries((r.ok && d.channels) || {});
+    list.hidden = false;
+    list.innerHTML = !r.ok ? `<li>${chip(["bad", ICO("✕"), "没发出去"])} ${esc(d.error || String(r.status))}</li>`
+      : rows.map(([k, x]) => `<li>${chip(x && x.ok ? ["ok", ICO("✓"), "已发送"] : ["bad", ICO("✕"), "没发出去"])}<b>${esc(chanName(k))}</b>
+          ${x && !x.ok ? `<span class="meta">${esc(x.why || "")}</span>` : ""}</li>`).join("")
+        || `<li class="meta">${t("没有打开任何提醒：先打开本机桌面通知或一个手机渠道。")}</li>`;
+  } catch (e) { list.hidden = false; list.innerHTML = `<li>${esc(t("没有发出去：面板服务没有响应"))}</li>`; }
+  b.disabled = false; b.textContent = t("发一条测试消息");
+});
+$("nick").addEventListener("input", () => { nickDirty = true; });
+$("nick").addEventListener("keydown", e => { if (e.key === "Enter") $("nicksave").click(); });
+$("nicksave").addEventListener("click", async () => {
+  const name = $("nick").value.replace(/\s+/g, " ").trim();
+  await change(c => { c.notify.nickname = name; }, name ? t("已保存：消息里的项目名是“{name}”", { name }) : t("已保存：消息里的项目名用默认的“研究项目”"));
+  nickDirty = false;
+  renderNotifySwitches();
+});
+document.addEventListener("input", e => { if (e.target && e.target.id === "in-ntfy-topic") showSubscribe(); });
+
 // switch the page now; everything the server sends is fetched again in the new language
 function setLang(lang) {
   LANG = lang === "en" ? "en" : "zh";
   try { localStorage.setItem("lang", LANG); } catch (e) {}
   applyLang();
-  ideaState();
+  ideaState(); renderBrief(); showDraft();
+  if (pendingDisk) conflict(pendingDisk);  // its wording, in the new language (no second toast)
+  buildChannels(); drawnHtml.clear();
   tick(true); loadConf(); loadInv(false); loadReady(); loadSaves();
+  loadAll();
 }
+// the tools behind these write in the team's language, so they are fetched again once team.json says the new one
+function loadAll() { loadBoard(); loadLedger(); loadSkills(); loadNotify(); }
 $("lang").addEventListener("click", async () => {
   const next = LANG === "en" ? "zh" : "en";
   langPending = true;
@@ -834,6 +1763,7 @@ $("lang").addEventListener("click", async () => {
   for (let i = 0; i < 40 && (!conf || saving); i++) await new Promise(r => setTimeout(r, 100));
   await change(c => { c.language = next; }, next === "en" ? t("界面已切换为英文；组长下次开工时也用英文和你交流") : t("界面已切换为中文；组长下次开工时也用中文和你交流"));
   langPending = false;
+  loadAll();
 });
 
 document.addEventListener("click", async e => {
@@ -846,11 +1776,30 @@ document.addEventListener("click", async e => {
   else if (act === "equip") equip(id);
   else if (act === "unequip") unequip(id);
   else if (act === "filter") { bagFilter = id; renderSettings(); }
+  else if (act === "view") openFile(id);
+  else if (act === "goidea") goIdea();
+  else if (act === "goboard") { show("board"); window.scrollTo(0, 0); }
+  else if (act === "useloadout") useLoadout(Number(id));
+  else if (act === "nflag") { const on = b.getAttribute("aria-checked") === "true"; change(c => { c.notify[id] = !on; }); }
+  else if (act === "nevent") { const on = b.getAttribute("aria-checked") === "true"; change(c => { c.notify.events[id] = !on; }); }
+  else if (act === "nquiet") { const on = b.getAttribute("aria-checked") === "true"; change(c => { c.notify.quiet = on ? [0, 0] : [23, 8]; }); }
+  else if (act === "chan" || act === "chsave" || act === "chclear") channelAction(act, id, b);
+  else if (act === "gentopic") newTopic();
+  else if (act === "reveal") {
+    const box = $(id), showIt = box.type === "password";
+    box.type = showIt ? "text" : "password";
+    b.setAttribute("aria-pressed", String(showIt)); b.textContent = showIt ? t("隐藏") : t("显示");
+  }
 });
 document.addEventListener("change", e => {
   const el = e.target.closest("select[data-opt]");
   if (el) change(c => { c.reviewer_options[el.dataset.id][el.dataset.opt] = el.value; });
+  const q = e.target.closest("select[data-quiet]");
+  if (q) change(c => { c.notify.quiet[Number(q.dataset.quiet)] = Number(q.value); });
 });
+// Esc closes the file viewer also where the browser has no built-in dialog
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("viewer").hasAttribute("open")) $("viewclose").click(); });
+$("viewer").addEventListener("close", () => renderBoardPage());  // what changed while it was open
 $("bagsearch").addEventListener("input", e => { bagQuery = e.target.value; renderSettings(); });
 $("rescan").addEventListener("click", async () => {
   $("rescan").disabled = true; $("rescan").textContent = t("正在探测…");
@@ -874,17 +1823,26 @@ for (const [zone, drop] of [["slotzone", equip], ["bagzone", unequip]]) {
 }
 
 async function start() {
-  try { EN = (await (await fetch("/api/i18n", { cache: "no-store" })).json()).en || {}; } catch (e) {}
+  try { EN = (await getJSON("/api/i18n")).d.en || {}; } catch (e) {}
   applyLang();
+  buildChannels();
   show(location.hash.slice(1));
-  loadConf(); loadInv(false); loadReady(); loadSaves();
+  invNote(); loadConf(); loadInv(false); loadReady(); loadSaves(); loadAll();
+  setInterval(() => { if (!inv) loadInv(false); }, 15000);  // a failed look at this computer is tried again
+  setInterval(loadBoard, 5000);
+  setInterval(loadLedger, 20000);  // the server counts at most once a minute anyway
+  setInterval(loadSkills, 10000);
+  setInterval(() => { if (!$("page-notify").hidden) loadNotify(); }, 10000);
   setInterval(loadSaves, 5000);
   setInterval(loadConf, 5000);
   setInterval(loadReady, 15000);
-  loadIdea().catch(() => ideaState(t("读不到 idea.md")));
+  showBrief("idea"); showDraft();
+  loadIdea().catch(() => ideaState(t("暂时读不到 idea.md，会自动再试")));  // if this fails, watchIdea() keeps trying
+  loadBrief();
   tick();
   setInterval(tick, 2000);
   setInterval(watchIdea, 4000);
+  setInterval(loadBrief, 5000);
 }
 start();
 </script>
