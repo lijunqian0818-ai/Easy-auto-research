@@ -153,6 +153,15 @@ class TeamConfig(Sandbox):
 
 
 class Adapt(Sandbox):
+    def test_other_leads_get_the_rules_without_the_ars_section_and_within_the_limit(self):
+        for lead in ("codex", "agy"):
+            adapt.apply(lead)
+            rules = (self.tmp / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertNotIn("## ARS 用法", rules)
+            for kept in ("## 铁律", "## 搜索与下载资源", "python tools/check_refs.py", "python tools/savepoint.py save"):
+                self.assertIn(kept, rules, f"{lead}: {kept}")
+            self.assertLess(len(rules.encode("utf-8")), adapt.AGENTS_MD_BUDGET, "the rules must be embedded, not pointed at")
+
     def test_codex_files_are_valid(self):
         result = adapt.apply("codex")
         self.assertFalse(result["skipped"])

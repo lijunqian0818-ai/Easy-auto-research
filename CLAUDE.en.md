@@ -194,7 +194,7 @@ Rules:
 ## Iron rules (every member must keep them)
 
 1. **Make nothing up.** No invented references, numbers, experimental results or "proved". When unsure, write "not verified".
-2. **Citations must be checkable.** Every reference has an arXiv ID, a DOI or an official link, and was really opened and checked.
+2. **Citations must be checkable.** Every reference has an arXiv ID, a DOI or an official link, and was really opened and checked. Before reporting at gates 1, 4 and 5, run `python tools/check_refs.py` (does each reference exist, and does its identifier match); at gates 4 and 5 also run `python tools/check_claims.py` (does every number in the paper come from a results file). While either reports a problem, do not recommend approval; attach both reports to your report.
 3. **Mark the status of every proof.** Each theorem is marked: `草稿` (draft) / `自查通过` (self-checked) / `GPT 审过` (reviewed by GPT) / `Gemini 审过` (reviewed by Gemini). The paper may only call a result a theorem when "both outside models reviewed it and no problem is open"; the rest is written as a conjecture or a draft proposition, and the user is told.
 4. **Experiments are fair and reproducible.** Fixed random seeds (at least 3), the same tuning budget for the baselines and for our method, raw logs kept, mean ± standard deviation reported.
 5. **Unfavourable results are reported all the same.** When the method is worse in some settings, that goes into RESULTS.md and into the report at the gate.
@@ -259,7 +259,7 @@ theory/           problem setup, theorems, proofs (checks/ holds the numerical v
 experiments/      PLAN.md, RESULTS.md, src/ (code), results/ (raw data), figures/
 paper/            main.tex, appendices, references.bib, claims.md, outline.md
 reviews/          summaries of the review comments (numbered by round); discussions/ records of the discussions with GPT, raw/ original answers, outbox/ waiting for the user to send by hand, inbox/ answers the user pasted back
-tools/            ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), inventory.py (detects this computer's model command-line tools, compute devices and installed skills), team_config.py (reads and writes team.json), adapt.py (generates rule and settings files for another lead), savepoint.py (project save points and going back, view of experiment runs), ckpt.py (resumable experiments), dashboard.py / dashboard.html / dashboard_hook.py (the dashboard)
+tools/            ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), inventory.py (detects this computer's model command-line tools, compute devices and installed skills), team_config.py (reads and writes team.json), adapt.py (generates rule and settings files for another lead), savepoint.py (project save points and going back, view of experiment runs), check_refs.py (reference check), check_claims.py (number provenance), ckpt.py (resumable experiments), dashboard.py / dashboard.html / dashboard_hook.py (the dashboard)
 team.json         team settings: the lead, outside reviewers on/off, equipped skills, enabled devices (the user changes it on the dashboard; read-only for the lead)
 .dashboard/       the dashboard's activity record (generated automatically; do not edit by hand)
 .savepoints/      project save points (one zip each, generated automatically)

@@ -109,6 +109,19 @@ Before restoring, the current state is saved automatically, so a restore can its
 - Save points live inside the project folder, so they **do not protect against the whole folder being deleted or a disk failure**. For important moments add `--to` to keep a second copy on a synced or external drive: `python tools/savepoint.py save "before submission" --to D:/backup`.
 - When there are many, clean up with `python tools/savepoint.py prune --keep 20 --yes` (without `--yes` it only lists what would be removed; gate save points are never removed).
 
+### Two automatic checks: references and numbers
+
+The two most common hard errors in AI-written papers are references that do not exist and numbers that no experiment produced. Scripts now check both, rather than leaving it to the model's care:
+
+| Check | Command | What it checks | Report |
+|---|---|---|---|
+| References | `python tools/check_refs.py` | Whether the DOI or arXiv ID of each entry in `paper/references.bib` exists and really belongs to that paper; entries without one are searched for by title | `literature/reference_check.md` |
+| Numbers | `python tools/check_claims.py` | Whether each number in the paper that has a decimal point or a percent sign can be found in a file under `experiments/results/` | `reviews/number_check.md` |
+
+The lead runs them before reporting at gates 1, 4 and 5 and attaches the reports; you can also run them yourself at any time. Entries marked as problems must be dealt with before submission.
+
+**What they cannot check:** a passed reference exists and its identifier matches, which does not mean it supports the sentence that cites it. A passed number occurs in the results, which does not mean it is used in the right place; plain integers (seeds, epochs) are not checked. Both still need a reader. The reference check needs the internet: it queries the public interfaces of Crossref, OpenAlex and arXiv, and sends only the identifiers and titles of references.
+
 ### The team dashboard
 
 The dashboard is a web page that shows live what the team is doing and lets you edit `idea.md` directly.
@@ -188,7 +201,7 @@ theory/                  theorems and proofs
 experiments/             experiment code, results, figures
 paper/                   the paper (LaTeX)
 reviews/                 review comments from GPT / Gemini / ARS (outbox/ for you to paste to Gemini, inbox/ for Gemini's answers)
-tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead), savepoint.py (project save points), ckpt.py (resumable experiments)
+tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead), savepoint.py (project save points), check_refs.py (reference check), check_claims.py (number provenance), ckpt.py (resumable experiments)
 .savepoints/             project save points, one zip each (generated automatically)
 team.json                team settings: language, outside reviewers on/off, equipped skills, enabled devices (changed on the dashboard; created the first time the dashboard opens)
 CHANGELOG.md             changes to the workflow itself

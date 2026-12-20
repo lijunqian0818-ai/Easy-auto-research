@@ -192,7 +192,7 @@ python tools/fetch_resource.py hf-dataset:org/name         # 数据集 / 模型 
 ## 铁律（任何成员都必须遵守）
 
 1. **不编造。** 不编文献、不编数字、不编实验结果、不编"已证明"。不确定就写"未验证"。
-2. **引用必须可核实。** 每条文献要有 arXiv ID、DOI 或官方链接，并且是真正打开核实过的。
+2. **引用必须可核实。** 每条文献要有 arXiv ID、DOI 或官方链接，并且是真正打开核实过的。关卡 1、4、5 汇报前运行 `python tools/check_refs.py`（查每条文献是否真实存在、编号是否对得上）；关卡 4、5 再运行 `python tools/check_claims.py`（查论文里的数字是否出自结果文件）。有"有问题"项时不得建议通过，两份报告附在汇报里。
 3. **证明状态要标注。** 每条定理标注：`草稿` / `自查通过` / `GPT 审过` / `Gemini 审过`。论文里只能把"两个外部模型都审过且无未解决问题"的结果称为定理，其余写成猜想或命题草稿并告知用户。
 4. **实验要公平可复现。** 固定随机种子（≥3 个）、基线与我们的方法使用相同调参预算、保留原始日志、报告均值±标准差。
 5. **不利结果照样报告。** 方法在某些设置下更差，必须写进 RESULTS.md 并在关卡汇报。
@@ -257,7 +257,7 @@ theory/           问题设定、定理、证明（checks/ 放数值验证脚本
 experiments/      PLAN.md, RESULTS.md, src/（代码）, results/（原始数据）, figures/
 paper/            main.tex, 附录, references.bib, claims.md, outline.md
 reviews/          审查意见汇总（按轮次编号）；discussions/ 和 GPT 的讨论记录，raw/ 原始回答，outbox/ 待用户手动发送，inbox/ 用户贴回的回答
-tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机的模型命令行、算力设备、已装 skill）、team_config.py（读写 team.json）、adapt.py（为别的组长生成规则和配置文件）、savepoint.py（项目存档与回退、查看实验运行）、ckpt.py（实验断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
+tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机的模型命令行、算力设备、已装 skill）、team_config.py（读写 team.json）、adapt.py（为别的组长生成规则和配置文件）、savepoint.py（项目存档与回退、查看实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、ckpt.py（实验断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
 team.json         团队配置：组长、外部审稿人开关、装备的 skill、启用的设备（用户在面板里改，组长只读）
 .dashboard/       面板的活动记录（自动生成，不要手动改）
 .savepoints/      项目存档（每个是一个 zip，自动生成）

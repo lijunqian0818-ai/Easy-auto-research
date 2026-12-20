@@ -32,5 +32,6 @@ tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
 
 ## 铁律
 - 绝不编造文献或引用信息。宁可少，不可假。
+- 每次改完 `paper/references.bib` 都运行 `python tools/check_refs.py`，读 `literature/reference_check.md`："有问题"的条目（编号指向别的论文、编号不存在、找不到这篇论文）必须改对或删掉；"要留意"的逐条看过，能补 DOI 的补上。把结果写进总结。
 - 找到与想法高度重合的工作时，**直接、明确地**指出来，不要淡化。
 - 返回给组长的总结控制在 300 字以内，细节写在文件里。

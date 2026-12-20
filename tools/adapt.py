@@ -138,6 +138,15 @@ def portable_skills(cfg: dict, notes: list[str]) -> dict[str, Path]:
     return copies
 
 
+def rules_without_ars() -> str:
+    """CLAUDE.md without its "ARS 用法" section. ARS is a Claude Code plugin that another lead cannot use
+    (the preamble says what to do instead), and leaving the section out keeps the rules under Codex's size limit."""
+    rules = read(ROOT / "CLAUDE.md")
+    start = rules.find("\n## ARS 用法")
+    end = rules.find("\n---\n", start) if start >= 0 else -1
+    return rules if end < 0 else rules[:start] + rules[end + len("\n---\n"):]
+
+
 def codex_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
     """For Codex as the lead: files as {relative path: content}, skill folders to copy, notes for the user."""
     notes: list[str] = []
@@ -146,7 +155,7 @@ def codex_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
     partner_label = team_config.REVIEWERS[partner]["model"]
     team, cmds = members(), shortcuts()
 
-    rules = read(ROOT / "CLAUDE.md")
+    rules = rules_without_ars()
     head = f"<!-- {NOTE} Source: CLAUDE.md -->\n"
     inline = head + codex_preamble(partner, partner_label, team, cmds, True) + "\n---\n\n# 团队规则原文（CLAUDE.md）\n\n" + rules
     if len(inline.encode("utf-8")) <= AGENTS_MD_BUDGET:
@@ -238,7 +247,7 @@ def agy_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
     notes: list[str] = []
     files: dict[str, str] = {}
     team, cmds = members(), shortcuts()
-    rules = read(ROOT / "CLAUDE.md")
+    rules = rules_without_ars()
     head = f"<!-- {NOTE} Source: CLAUDE.md -->\n"
     inline = head + agy_preamble(team, cmds, True) + "\n---\n\n# 团队规则原文（CLAUDE.md）\n\n" + rules
     if len(inline.encode("utf-8")) <= AGENTS_MD_BUDGET:

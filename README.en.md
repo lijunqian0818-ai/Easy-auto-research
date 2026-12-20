@@ -10,6 +10,7 @@ A multi-agent research workflow. One model leads a small team (a literature scou
 
 - **Six stages, five gates**: clarify the idea → literature and novelty → theory and experiment plan → experiments → writing → review and final version. At each gate the team stops and waits for your decision.
 - **Cross-model review**: proofs, novelty claims and the paper are reviewed independently by models from other vendors. A model from the lead's own family cannot be a reviewer.
+- **Automatic checks of references and numbers**: scripts verify that each reference exists and that its identifier matches, and that the numbers in the paper come from results files. This does not rely on the model's care.
 - **Save points at several levels**: experiments save themselves every 10 minutes and continue when you run the same command again; the whole project is saved before every gate and can be rolled back at any time.
 - **Local dashboard**: watch what each member is doing, and set up the team on three pages:
   - Line-up: choose the lead (Claude, GPT or Gemini), switch outside reviewers on or off, pick each reviewer's model;

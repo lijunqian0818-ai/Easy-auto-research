@@ -39,7 +39,8 @@ tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
    - 一个实验算跑完，以重跑它的命令后提示"没有要做的了"为准：还没开始的单元在进度里看不到。
    - 进度随时可看：`python tools/savepoint.py runs`（面板"存档"页也有）。
 4. 原始结果（json / csv、日志）存 `experiments/results/`，图存 `experiments/figures/`（同时保存 .pdf 和 .png）。
-5. 写 `experiments/RESULTS.md`：结果表（均值±标准差）、图、与理论预测是否一致、**所有失败或反常的结果**、可复现命令。
+5. 汇总用脚本做：均值、标准差、表格里的每个数都由分析脚本算出并写进 `experiments/results/`（json 或 csv），`RESULTS.md` 和论文里的数字从这些文件照抄。`python tools/check_claims.py` 会查论文里的数字能不能在结果文件里找到。
+6. 写 `experiments/RESULTS.md`：结果表（均值±标准差）、图、与理论预测是否一致、**所有失败或反常的结果**、可复现命令。
 
 ## 任务 D：写附录
 把 `theory/proofs.md` 整理成 `paper/appendix_proofs.tex`（完整证明），把实验设置整理成 `paper/appendix_experiments.tex`（超参数、硬件、数据集与许可证、可复现命令）。不改动 `paper/main.tex`。
