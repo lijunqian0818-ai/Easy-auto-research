@@ -415,7 +415,9 @@ class Gates(Sandbox):
         self.assertEqual(self.posts, [("https://ntfy.sh/", {"topic": TOPIC, "title": sent["title"], "message": sent["body"], "priority": 4})])
         self.assertEqual(self.toasts, [["show", sent["title"], sent["body"]]])
         out = json.dumps([sent, self.posts, self.toasts], ensure_ascii=False)
-        for private in ("my proj", "项目”", self.root.name, str(self.tmp), "秘密", "量子", "P=NP", "STATUS", os.sep * 2):
+        # a doubled backslash is a Windows path written into JSON; on other systems "//" is in every https:// address
+        for private in ("my proj", "项目”", self.root.name, str(self.tmp), "秘密", "量子", "P=NP", "STATUS",
+                        *(["\\\\"] if os.sep == "\\" else [])):
             self.assertNotIn(private, out)
 
     def test_english_and_a_nickname(self):
@@ -1161,8 +1163,12 @@ class Hardening(Sandbox):
         self.assertTrue(sent[HOOK]["text"]["content"].endswith("…"))
         self.assertLessEqual(len(sent["https://ntfy.sh/"]["message"].encode("utf-8")), 4096)
         notify.save_channels({"webhook": {"preset": "content"}})
+        before = len(self.posts)
         notify.send("other", "t", "x" * 3000, desktop=False)
-        self.assertLessEqual(len(self.posts[-1][1]["content"]), 2000, "Discord refuses more")
+        # the channels are sent side by side, so the webhook's post is found by its address, not by its place
+        hook = [obj for url, obj in self.posts[before:] if url == HOOK]
+        self.assertEqual(len(hook), 1)
+        self.assertLessEqual(len(hook[0]["content"]), 2000, "Discord refuses more")
 
     def test_curly_quotes_cannot_end_the_powershell_string(self):
         self.command = dict((name, value) for _, name, value in self._saved)["_desktop_command"]  # the real one

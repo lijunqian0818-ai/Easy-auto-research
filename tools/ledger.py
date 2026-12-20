@@ -1139,7 +1139,8 @@ def show() -> dict:
     the dashboard open nothing else would ever count. A fresh summary is only read, so `show` stays fast."""
     data = load()
     updated = data.get("updated")
-    if type(updated) in (int, float) and 0 <= time.time() - updated < FRESH_S:
+    # A little "ahead" is rounding ("updated" keeps two decimals, which can round up); far ahead is a wrong clock.
+    if type(updated) in (int, float) and -60 <= time.time() - updated < FRESH_S:
         return data
     return scan()
 
