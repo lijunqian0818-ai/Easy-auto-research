@@ -53,6 +53,18 @@ import inventory
 import savepoint
 import team_config
 
+try:
+    from board import status_rows  # the stage table of STATUS.md, read without a pattern that can hang
+except Exception:  # board.py missing or broken: the same reading, here
+    def status_rows(text: str) -> list[tuple[int, str, str, str]]:
+        rows = []
+        for line in text.splitlines():
+            line = line.strip()
+            cells = [c.strip() for c in line[1:-1].split("|")] if len(line) > 1 and line[0] == line[-1] == "|" else []
+            if len(cells) == 3 and cells[1] and re.match(r"\d\s+\S", cells[0]):
+                rows.append((int(cells[0][0]), cells[0][1:].strip(), cells[1], cells[2]))
+        return rows
+
 ROOT = Path(__file__).resolve().parent.parent
 EVENTS: Path | None = None  # None: ROOT/.dashboard/events.jsonl (tests may point it elsewhere)
 IDEA: Path | None = None    # None: ROOT/00_idea/idea.md
@@ -67,7 +79,8 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 TEXT_MAX = 400 * 1024
 IMAGE_MAX = 5 * 1024 * 1024
 HIDDEN_DIRS = {".git", ".dashboard", ".savepoints"}
-SECRET_NAMES = {"team.json", "settings.local.json", "credentials.json", "kaggle.json"}
+# settings.json: Claude Code's permissions; .mcp.json: connector settings, which often hold tokens
+SECRET_NAMES = {"team.json", "settings.json", "settings.local.json", ".mcp.json", "credentials.json", "kaggle.json"}
 # file names (before the first dot) that usually hold keys or passwords, whatever their type
 SECRET_STEMS = {"secret", "secrets", "credential", "credentials", "token", "tokens", "password", "passwords",
                 "apikey", "apikeys", "api_key", "api_keys", "api-key", "api-keys", "netrc", "npmrc", "pypirc"}
@@ -88,6 +101,8 @@ TEXT = {
         "moved_other": "端口 {port} 已经在显示另一个项目（{other}）的面板，所以这个项目的面板改用：{url}",
         "moved": "端口 {port} 被别的程序占用了，所以这个项目的面板改用：{url}",
         "busy": "端口 {first} 到 {last} 都被占用了。请关掉不用的面板窗口，或者用 --port 指定别的端口。",
+        "bad_port": "端口 {port} 不对：请写 1 到 65535 之间的整数。",
+        "hooks_moved": "这个项目的文件夹被移动或复制过，已经重新生成组长的设置文件，让活动记录写进这个文件夹。",
         "bad_path": "这个文件路径不对：只能查看项目文件夹里的文件。",
         "forbidden": "这个文件不能在面板里查看（它是设置、密钥或内部记录）。",
         "not_found": "找不到这个文件。",
@@ -110,6 +125,8 @@ TEXT = {
         "moved_other": "Port {port} already shows the dashboard of another project ({other}), so this project's dashboard uses: {url}",
         "moved": "Port {port} is used by another program, so this project's dashboard uses: {url}",
         "busy": "Ports {first} to {last} are all in use. Close dashboard windows you do not need, or choose another port with --port.",
+        "bad_port": "Port {port} is not valid: write a whole number from 1 to 65535.",
+        "hooks_moved": "This project's folder was moved or copied, so the lead's settings files were written again to record activity in this folder.",
         "bad_path": "This file path is not valid: only files inside the project folder can be viewed.",
         "forbidden": "This file cannot be viewed in the dashboard (it holds settings, keys or internal records).",
         "not_found": "This file does not exist.",
@@ -227,8 +244,7 @@ def parse_status() -> dict:
     text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
     m = re.search(r"\*\*当前阶段[:：]\*\*\s*(.+)", text)
     stages = []
-    for row in re.finditer(r"^\|\s*(\d)\s+([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$", text, re.M):
-        raw = row.group(3)
+    for n, name, raw, gate in status_rows(text):
         if "✅" in raw or "完成" in raw:
             state = "done"
         elif "🚦" in raw or "等待" in raw or "待你" in raw:
@@ -239,13 +255,19 @@ def parse_status() -> dict:
             state = "active"
         else:
             state = "todo"
-        gate = row.group(4).strip()
         stages.append({
-            "n": int(row.group(1)), "name": row.group(2).strip(), "state": state,
+            "n": n, "name": name, "state": state,
             "label": re.sub(r"[⬜✅🔄🚦]\s*", "", raw).strip(),
             "gate": re.sub(r"[🚦—\-]\s*", "", gate).strip(),
         })
-    decisions = re.findall(r"^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]+?)\s*\|", text, re.M)
+    # decision rows "| 2025-01-31 | what was decided | ... |", split by hand like the stage rows
+    decisions = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = line[1:].split("|")
+        if len(cells) >= 3 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", cells[0].strip()) and cells[1]:
+            decisions.append((cells[0].strip(), cells[1]))
     return {
         "current": m.group(1).replace("`", "").strip() if m else "",
         "stages": stages,
@@ -412,10 +434,27 @@ def idea_is_blank() -> bool:
     return not body.strip()
 
 
+def _linked_dir(path: str) -> bool:
+    """A symbolic link or a Windows junction. Walking into one can loop forever or leave the project
+    (a junction to a big dataset folder would be read every two seconds). Before Python 3.12 a junction
+    looks like a plain folder, so its reparse tag is checked as savepoint.py does."""
+    if os.path.islink(path):
+        return True
+    isjunction = getattr(os.path, "isjunction", None)
+    if isjunction is not None:
+        return isjunction(path)
+    if os.name == "nt":
+        try:
+            return getattr(os.lstat(path), "st_reparse_tag", 0) == 0xA0000003  # IO_REPARSE_TAG_MOUNT_POINT
+        except OSError:
+            return True  # cannot tell: do not walk into it
+    return False
+
+
 def recent_files(limit: int = 10) -> list[dict]:
     found = []
-    for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+    for base, dirs, files in os.walk(ROOT, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not _linked_dir(os.path.join(base, d))]
         for f in files:
             p = Path(base) / f
             try:
@@ -1228,9 +1267,36 @@ def open_server(port: int, tries: int | None = None) -> tuple[Server | None, int
     return None, port, "busy", first_answer
 
 
+def port_number(text: str) -> int:
+    """--port: a whole number from 1 to 65535, or a plain message (argparse then stops with exit code 2)."""
+    try:
+        port = int(text)
+    except ValueError:
+        port = 0
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError(say("bad_port", team_lang(), port=text))
+    return port
+
+
+def refresh_hooks(lang: str) -> None:
+    """For a Codex or Antigravity lead: the generated hook files name the project folder in full. After the
+    project was moved or copied they point at the old place, so activity would be recorded there. Writes them
+    again (tools/adapt.py) when adapt says they are out of date. Never stops the start."""
+    try:
+        if team_config.load().get("lead", "claude") == "claude":
+            return
+        stale = getattr(adapt, "hooks_stale", None)
+        if stale is None or not stale():
+            return
+        adapt.apply()
+        print(say("hooks_moved", lang), flush=True)
+    except Exception:
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--port", type=port_number, default=PORT, help="a number from 1 to 65535 (default 8765)")
     ap.add_argument("--open", action="store_true", help="open the dashboard in your browser")
     args = ap.parse_args(argv)
     try:
@@ -1247,11 +1313,12 @@ def main(argv: list[str] | None = None) -> int:
             webbrowser.open(url)
         return 0
     if what == "busy":
-        print(say("busy", lang, first=args.port, last=args.port + PORT_TRIES - 1), flush=True)
+        print(say("busy", lang, first=args.port, last=min(args.port + PORT_TRIES - 1, 65535)), flush=True)
         return 1
     if what == "moved":
         name = str((other or {}).get("project") or "")[:80]
         print(say("moved_other" if other else "moved", lang, port=args.port, other=name, url=url), flush=True)
+    refresh_hooks(lang)
     print(say("started", lang, url=url), flush=True)
     stop = threading.Event()
     threading.Thread(target=notify_loop, args=(stop,), name="notify", daemon=True).start()

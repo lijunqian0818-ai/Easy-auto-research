@@ -245,8 +245,10 @@ class Restore(Sandbox):
         for rel in back["kept"]:
             now.pop(rel)
         status = now.pop("STATUS.md").decode("utf-8")
-        self.assertEqual(status.count("恢复到存档"), 1)  # the old STATUS.md came back, then this rewind was logged
-        self.assertIn(f"恢复到存档 {r['pre_restore']}", status)
+        # the old STATUS.md came back, the first restore's decision row was kept, then this rewind was logged
+        self.assertEqual(status.count("恢复到存档"), 2)
+        self.assertIn(f"恢复到存档 {snap['id']}", status)
+        self.assertLess(status.index(f"恢复到存档 {snap['id']}"), status.index(f"恢复到存档 {r['pre_restore']}"))
         just_before.pop("STATUS.md")
         self.assertEqual(now, just_before)
 

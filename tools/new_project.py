@@ -3,7 +3,10 @@
 
     python tools/new_project.py ../my-new-idea
     python tools/new_project.py "D:/研究/my new idea"      # spaces and Chinese names are fine
-    python tools/new_project.py ../my-new-idea --lang en   # messages in English (default: team.json, else Chinese)
+    python tools/new_project.py ../my-new-idea --lang en   # an English project (default: team.json, else Chinese)
+
+--lang sets the language of these messages, and is also saved as the new project's language
+(its team.json), so its tools and its lead use that language from the start.
 
 The new folder gets the rules, the team members, the tools and the dashboard, with an empty
 idea file and an untouched progress file. It does NOT get this project's idea, literature,
@@ -31,7 +34,7 @@ import shutil
 import stat
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import team_config
 
@@ -62,6 +65,8 @@ LANG: str | None = None  # "zh" or "en" from --lang; None: the language in team.
 TEXT = {
     "zh": {
         "inside": "新项目不能建在当前项目的文件夹里面",
+        "inside_other": "{parent} 已经是一个研究项目，新项目不能建在它里面。请换一个在它外面的文件夹",
+        "bad_name": "Windows 的文件夹名不能含有 < > : \" | ? *，也不能以空格或句点结尾：“{name}”",
         "not_empty": "{dest} 已经存在而且不是空的",
         "is_file": "{dest} 是一个文件，不是文件夹。请换一个新文件夹的名字",
         "incomplete": "流程文件不完整（{root} 里缺少 {missing}），没有创建。请重新安装或重新下载这个流程。",
@@ -73,6 +78,8 @@ TEXT = {
     },
     "en": {
         "inside": "a new project cannot be made inside the current project's folder",
+        "inside_other": "{parent} is already a research project, so a new project cannot be made inside it. Choose a folder outside it",
+        "bad_name": "Folder names on Windows cannot contain < > : \" | ? * or end in a space or dot: \"{name}\"",
         "not_empty": "{dest} already exists and is not empty",
         "is_file": "{dest} is a file, not a folder. Choose a name for a new folder",
         "incomplete": "The workflow files are incomplete ({missing} missing in {root}); nothing was created. Install or download the workflow again.",
@@ -302,12 +309,47 @@ def _undo_create(dest: Path, existed: bool) -> None:
             unlock(os.unlink, child, None)
 
 
-def create(dest: Path) -> list[str]:
+_WINDOWS_BAD = set('<>:"|?*') | {chr(c) for c in range(32)}
+
+
+def bad_windows_name(dest: Path | str) -> str | None:
+    """The first folder name in `dest`, as the user typed it, that Windows cannot make: one with
+    < > : " | ? * or a control character in it, or one that ends in a space or a dot. None when
+    every name is fine. The drive (C:) and the . and .. steps are not names and are skipped."""
+    path = PureWindowsPath(dest)
+    for part in path.parts[1:] if path.anchor else path.parts:
+        if part in (".", ".."):
+            continue
+        if any(ch in _WINDOWS_BAD for ch in part) or part.endswith((" ", ".")):
+            return part
+    return None
+
+
+def is_project(folder: Path) -> bool:
+    """Whether `folder` holds a research project (it has .workflow.json) or a copy of the workflow
+    itself (CLAUDE.md next to tools/dashboard.py)."""
+    try:
+        return (folder / MANIFEST).is_file() or ((folder / "CLAUDE.md").is_file() and (folder / "tools" / "dashboard.py").is_file())
+    except OSError:
+        return False
+
+
+def create(dest: Path, language: str | None = None) -> list[str]:
     """Make a new project in `dest` (which must not exist yet, or be an empty folder). Returns what
-    was made. Raises ValueError (plain sentence) or OSError; either way nothing is left behind."""
+    was made. Raises ValueError (plain sentence) or OSError; either way nothing is left behind.
+    `language` ("zh" or "en"): saved in the new project's team.json; None writes no team.json."""
+    if os.name == "nt":  # checked before resolve(), which quietly drops a trailing space
+        bad = bad_windows_name(dest)
+        if bad is not None:
+            raise ValueError(say("bad_name", name=bad))
     dest = dest.resolve()
     if dest == ROOT or ROOT in dest.parents:
         raise ValueError(say("inside"))
+    for parent in dest.parents:
+        # inside another project, that project's save points would take in this one, and
+        # restoring them would roll this one back; Claude Code would also load both rule files
+        if is_project(parent):
+            raise ValueError(say("inside_other", parent=parent))
     if dest.exists() and not dest.is_dir():
         raise ValueError(say("is_file", dest=dest))
     if dest.exists() and any(dest.iterdir()):
@@ -320,13 +362,13 @@ def create(dest: Path) -> list[str]:
             raise ValueError(say("leak", file=rel))
     existed = dest.exists()
     try:
-        return _fill(dest)
+        return _fill(dest, language)
     except BaseException:  # also Ctrl+C: half a project would only confuse
         _undo_create(dest, existed)
         raise
 
 
-def _fill(dest: Path) -> list[str]:
+def _fill(dest: Path, language: str | None = None) -> list[str]:
     made, hashes = [], {}
     for rel in workflow_files():
         # the content only: the source may be a read-only copy (a plugin's), and the project must stay editable
@@ -343,6 +385,9 @@ def _fill(dest: Path) -> list[str]:
             rel = src.relative_to(TEMPLATES)
             write_atomic(dest / rel, src.read_bytes())
             made.append(rel.as_posix())
+    if language:  # the language asked for with --lang: the new project's tools and lead use it from the start
+        team_config.save({**team_config.defaults(), "language": language}, dest / "team.json")
+        made.append("team.json")
     write_manifest(dest, hashes, git_commit(), extra={"plugin_version": plugin_version()})
     return made
 
@@ -361,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     LANG = args.lang
     try:
         try:
-            made = create(Path(args.dest).expanduser())
+            made = create(Path(args.dest).expanduser(), language=args.lang)
         except (ValueError, OSError) as e:
             print(say("failed", error=e), file=sys.stderr)
             return 1

@@ -260,7 +260,7 @@ theory/           问题设定、定理、证明（checks/ 放数值验证脚本
 experiments/      PLAN.md, RESULTS.md, src/（代码）, results/（原始数据）, figures/
 paper/            main.tex, 附录, references.bib, claims.md, outline.md
 reviews/          审查意见汇总（按轮次编号）；discussions/ 和 GPT 的讨论记录，raw/ 原始回答，outbox/ 待用户手动发送，inbox/ 用户贴回的回答
-tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机）、team_config.py（读写 team.json）、adapt.py（为别的组长生成文件）、savepoint.py（存档与回退、实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、board.py（成果板）、skills.py（外部 skill）、notify.py（通知）、ledger.py（用量）、update.py（更新）、ckpt.py（断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
+tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机）、team_config.py（查看 team.json，改设置在面板里）、adapt.py（为别的组长生成文件）、savepoint.py（存档与回退、实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、board.py（成果板）、skills.py（外部 skill）、notify.py（通知）、ledger.py（用量）、update.py（更新）、ckpt.py（断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
 team.json         团队配置：组长、外部审稿人开关、装备的 skill、启用的设备（用户在面板里改，组长只读）
 .dashboard/       面板的活动记录（自动生成，不要手动改）
 .savepoints/      项目存档（每个是一个 zip，自动生成）

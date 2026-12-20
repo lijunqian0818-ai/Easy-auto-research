@@ -19,6 +19,8 @@ hints this tool prints already use the right one.)
 
 Restoring never deletes anything: files made after the save point stay, and the state just
 before the restore is saved first (kind "pre-restore"), so a restore can itself be undone.
+When STATUS.md comes back, the rows of its decision log ("## 决策记录") written after the save
+point are kept: the log only ever grows.
 A file whose present version could not go into that "pre-restore" save point is left alone.
 Left alone unless named with --only: team.json and .claude/ (settings of this computer), the
 workflow's own files (tools/, tests/, CLAUDE.md, CLAUDE.en.md, .github/) and an experiment
@@ -28,6 +30,8 @@ An experiment unit that is running is never touched, whatever --only says.
 Save points are ordered by the time recorded in them. If the clock was set back, a new save
 point can sort below older ones; prune still never removes the one whose file was written
 last (except with --keep 0, which asks to keep none).
+Messages are in the language set in team.json ("language": "en" or "zh"; Chinese when unset).
+--json output is the same in both.
 Exit code: 0 = done, 1 = something went wrong (one plain sentence on stderr), 2 = wrong usage.
 """
 from __future__ import annotations
@@ -53,6 +57,10 @@ try:
     import ckpt  # tells whether a live process still holds an experiment unit
 except ImportError:  # savepoint.py copied somewhere on its own still works
     ckpt = None
+try:
+    import team_config  # reads the message language out of team.json
+except ImportError:
+    team_config = None
 
 ROOT = Path(__file__).resolve().parent.parent
 DIR_NAME = ".savepoints"
@@ -72,6 +80,11 @@ WEIGHT_EXT = (".pt", ".bin", ".safetensors", ".pkl", ".npz", ".npy", ".parquet",
 WHY = {"excluded directory": "不存档的文件夹", "private": "生成的文件或本机设置", "temporary": "临时文件",
        "weights/data": "权重或数据文件", "too large": "文件太大", "locked": "被占用，读不了",
        "symlink": "链接，不跟随", "reserved name": "和存档说明文件重名", "bad name": "文件名里有存不了的字符"}
+WHY_EN = {"excluded directory": "a folder that is never saved", "private": "a generated file or a setting of this computer",
+          "temporary": "a temporary file", "weights/data": "weights or a data file", "too large": "too large",
+          "locked": "in use, could not be read", "symlink": "a link, not followed",
+          "reserved name": "has the name of the save point's own description file",
+          "bad name": "its name has characters that cannot be saved"}
 # Why restore left a file alone (the values of "reasons" in its result).
 HELD = {"settings": "本机设置（要恢复请用 --only 点名，如 --only team.json）",
         "never saved": "这个工具从不存档、也从不写入的位置",
@@ -81,12 +94,127 @@ HELD = {"settings": "本机设置（要恢复请用 --only 点名，如 --only t
         "running": "这个实验单元正在运行，先停掉它再恢复",
         "workflow": "流程本身的文件（规则、工具）；要一起恢复请用 --only 点名",
         "run record": "实验运行记录（存档里没有模型检查点，改回旧记录会和现有检查点对不上；要重做这个实验请换一个实验名）"}
+HELD_EN = {"settings": "settings of this computer (to restore them, name them with --only, e.g. --only team.json)",
+           "never saved": "a place this tool never saves and never writes",
+           "bad name": "this computer's system does not allow such a file name",
+           "blocked": "a folder is there now, or a folder on the way is a file; restoring never removes anything, so it was left alone",
+           "no backup": "the present version could not go into the \"pre-restore\" save point (too large, in use, or a link), "
+                        "so overwriting it could not be undone; it was left alone",
+           "running": "this experiment unit is running; stop it first, then restore",
+           "workflow": "files of the workflow itself (rules, tools); to restore them too, name them with --only",
+           "run record": "experiment run records (save points hold no model checkpoints, so old records would not match the "
+                         "checkpoints there now; to redo the experiment, use a new experiment name)"}
 # Not research state: restore leaves these alone unless --only names them (all lower case, see _fold).
 WORKFLOW_DIRS = ("tools", "tests", ".github")
 WORKFLOW_FILES = ("claude.md", "claude.en.md")
 RUN_RECORDS = ("state.json", "metrics.jsonl", "result.json")  # a unit's progress; they belong with its checkpoints
 SEEN_BY_USER = ("too large", "weights/data", "locked", "bad name", "symlink", "reserved name")  # save()'s "skipped_files"
 LABELS = {"done": "完成", "running": "运行", "interrupted": "中断", "failed": "失败"}
+LABELS_EN = {"done": "done", "running": "running", "interrupted": "interrupted", "failed": "failed"}
+
+# Every message for the user, in the two languages team.json can choose (see lang()).
+TEXT = {
+    "zh": {
+        "why": WHY, "held": HELD, "labels": LABELS, "sep": "、",
+        "unsafe": "存档里有不安全的路径 {name!r}（会写到项目文件夹外面），已拒绝，什么都没有改。",
+        "not_found": "找不到存档“{id}”。运行 {py} tools/savepoint.py list 可以看到有哪些存档。",
+        "ambiguous": "“{id}”对应不止一个存档：{hits}。请把编号写得更完整。",
+        "broken": "存档 {name} 已损坏，或者不是一个 zip 文件（{e}）。什么都没有改。可以换一个存档：{py} tools/savepoint.py list",
+        "only_outside": "--only 的路径 {path} 不在项目文件夹里。请写项目里的路径，如 --only theory/",
+        "no_id": "在 {folder} 里找不到可用的存档编号。",
+        "bad_kind": "存档类型只能是 {kinds}，不能是 {kind!r}。",
+        "negative_keep": "--keep 不能是负数。",
+        "stuck": "这些存档正被别的程序占用，没有删掉：{ids}。其余的已经删除。",
+        "pre_label": "恢复 {id} 之前",
+        "log_row": "| {date} | 恢复到存档 {id}（{label}） | 恢复前的状态存为 {pre} |",
+        "ago": ((86400, "{n} 天前"), (3600, "{n} 小时前"), (60, "{n} 分钟前")), "just_now": "刚刚",
+        "no_date": "日期不明", "count": "{title}（{n} 个）：", "more": "  … 还有 {n} 个",
+        "saved": "已存档：{id}（{n} 个文件，{size}）", "where": "位置：{zip}",
+        "left_out": "没有存进去的文件（{n} 个）：", "left_item": "  {path}（{size}{why}）", "size_sep": "，",
+        "left_more": "  … 还有 {n} 个（完整清单在存档里的 {meta}）",
+        "copied": "另存了一份：{path}", "copy_failed": "错误：存档已经做好，但没能复制到 {to}：{e}",
+        "none_yet": "还没有存档。用 {py} tools/savepoint.py save \"说明\" 做一个。",
+        "n_snaps": "共 {n} 个存档（新的在前）：", "snap_row": "  {id}  [{kind}]  {when}  {n} 个文件  {size}  {label}",
+        "diff_same": "和存档相比：{n} 个文件没有变化。", "changed": "改过的文件", "missing_now": "存档里有、现在没有的文件",
+        "new_since": "存档之后新增的文件",
+        "did": "已恢复", "would": "会恢复", "restore_head": "存档 {id}：{done} {n} 个文件，{same} 个本来就一样。",
+        "restored_files": "{done}的文件", "held_title": "没有恢复：{why}",
+        "failed_title": "没能写入的文件（多半正被别的程序打开；关掉它，再运行一次同样的命令）",
+        "unmatched": "--only 里的这些路径，存档里没有（请检查拼写）", "kept": "存档之后新增的文件，原样保留",
+        "undo": "恢复前的状态存为 {pre}；想撤销这次恢复：{cmd}",
+        "not_logged": "提示：这次恢复没能记进 STATUS.md 的“决策记录”（文件被占用，或里面没有这张表），请手动补一行。",
+        "preview": "以上只是预览，什么都没有改。确定要恢复，请加 --yes：{cmd}",
+        "nothing": "没有需要恢复的文件，什么都没有改。",
+        "failed_err": "错误：有 {n} 个文件没能恢复：{paths}",
+        "no_runs": "experiments/results/ 里还没有实验运行记录。", "n_runs": "共 {n} 个实验单元：",
+        "progress_step": "第 {step} 步", "reason": "  原因：{error}",
+        "resume": "  继续：{cmd}", "rerun": "  修好原因后再运行：{cmd}",
+        "nothing_to_prune": "没有需要清理的存档。", "pruned": "已删除的存档", "would_prune": "会删除的存档",
+        "prune_preview": "以上只是预览。确定要删除，请加 --yes：{cmd}",
+        "error": "错误：{e}",
+    },
+    "en": {
+        "why": WHY_EN, "held": HELD_EN, "labels": LABELS_EN, "sep": ", ",
+        "unsafe": "The save point holds an unsafe path {name!r} (it would be written outside the project folder). "
+                  "It was refused and nothing was changed.",
+        "not_found": "There is no save point \"{id}\". Run {py} tools/savepoint.py list to see the save points.",
+        "ambiguous": "\"{id}\" fits more than one save point: {hits}. Please write more of the id.",
+        "broken": "Save point {name} is damaged or is not a zip file ({e}). Nothing was changed. "
+                  "You can use another save point: {py} tools/savepoint.py list",
+        "only_outside": "The --only path {path} is not in the project folder. Please give a path inside the project, "
+                        "such as --only theory/",
+        "no_id": "No free save point id could be found in {folder}.",
+        "bad_kind": "The kind of save point must be one of {kinds}, not {kind!r}.",
+        "negative_keep": "--keep cannot be negative.",
+        "stuck": "These save points are in use by another program and were not removed: {ids}. The others were removed.",
+        "pre_label": "Before restoring {id}",
+        "log_row": "| {date} | Restored save point {id} ({label}) | The state before the restore was saved as {pre} |",
+        "ago": ((86400, "{n} d ago"), (3600, "{n} h ago"), (60, "{n} min ago")), "just_now": "just now",
+        "no_date": "date unknown", "count": "{title} ({n}):", "more": "  … and {n} more",
+        "saved": "Saved: {id} (files: {n}, size: {size})", "where": "Location: {zip}",
+        "left_out": "Files not saved ({n}):", "left_item": "  {path} ({size}{why})", "size_sep": ", ",
+        "left_more": "  … and {n} more (the full list is in {meta} inside the save point)",
+        "copied": "Also copied to: {path}", "copy_failed": "Error: the save point was made, but it could not be copied to {to}: {e}",
+        "none_yet": "No save points yet. Make one with {py} tools/savepoint.py save \"a few words\".",
+        "n_snaps": "Save points: {n} (newest first)", "snap_row": "  {id}  [{kind}]  {when}  files: {n}  {size}  {label}",
+        "diff_same": "Compared with the save point: {n} files have not changed.", "changed": "Changed files",
+        "missing_now": "Files in the save point that are gone now", "new_since": "Files added since the save point",
+        "did": "Restored", "would": "Would restore",
+        "restore_head": "Save point {id}. {done}: {n} file(s); already the same: {same}.",
+        "restored_files": "{done}", "held_title": "Not restored: {why}",
+        "failed_title": "Files that could not be written (most likely open in another program; close it and run the same command again)",
+        "unmatched": "These --only paths are not in the save point (check the spelling)",
+        "kept": "Files added since the save point, left as they are",
+        "undo": "The state before the restore was saved as {pre}. To undo this restore: {cmd}",
+        "not_logged": "Note: this restore could not be written into the decision log (\"决策记录\") in STATUS.md "
+                      "(the file is in use, or it has no such table). Please add a row by hand.",
+        "preview": "This was only a preview; nothing was changed. To really restore, add --yes: {cmd}",
+        "nothing": "No files need restoring; nothing was changed.",
+        "failed_err": "Error: {n} files could not be restored: {paths}",
+        "no_runs": "There are no experiment runs in experiments/results/ yet.", "n_runs": "Experiment units: {n}",
+        "progress_step": "step {step}", "reason": "  cause: {error}",
+        "resume": "  continue: {cmd}", "rerun": "  fix the cause, then run again: {cmd}",
+        "nothing_to_prune": "No save points need removing.", "pruned": "Removed save points",
+        "would_prune": "Save points that would be removed",
+        "prune_preview": "This was only a preview. To really remove them, add --yes: {cmd}",
+        "error": "Error: {e}",
+    },
+}
+
+
+def lang() -> str:
+    """The language of the messages: "language" in this project's team.json, Chinese unless it says "en"."""
+    try:
+        data = json.loads((ROOT / "team.json").read_text(encoding="utf-8"))
+        if team_config is not None:
+            data = team_config.clean(data)[0]
+        return "en" if isinstance(data, dict) and data.get("language") == "en" else "zh"
+    except Exception:  # no team.json, or one that cannot be read: the default, as in every other tool
+        return "zh"
+
+
+def _t() -> dict:
+    return TEXT[lang()]
 CHUNK = 1 << 20  # files are compared and copied a piece at a time, never held whole in memory
 STALE_S = 86400  # our own temp files older than this were left behind by a save that was killed
 BROKEN = (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError)  # what a damaged zip raises
@@ -359,7 +487,7 @@ def _check(name: str, root: Path, seen: dict[str, Path] | None = None) -> str:
         # the last part is not followed: writing replaces a link, it never writes through one
         bad = root != seen[folder] and root not in seen[folder].parents
     if bad:
-        raise ValueError(f"存档里有不安全的路径 {name!r}（会写到项目文件夹外面），已拒绝，什么都没有改。")
+        raise ValueError(_t()["unsafe"].format(name=name))
     return rel
 
 
@@ -369,9 +497,10 @@ def _find(snap_id: str) -> Path:
     want = snap_id.strip().removesuffix(".zip")
     hits = [want] if want in ids else [i for i in ids if want and (i.startswith(want) or i.endswith(want))]
     if not hits:
-        raise ValueError(f"找不到存档“{snap_id}”。运行 {PY} tools/savepoint.py list 可以看到有哪些存档。")
+        raise ValueError(_t()["not_found"].format(id=snap_id, py=PY))
     if len(hits) > 1:
-        raise ValueError(f"“{snap_id}”对应不止一个存档：{'、'.join(hits[:5])}。请把编号写得更完整。")
+        t = _t()
+        raise ValueError(t["ambiguous"].format(id=snap_id, hits=t["sep"].join(hits[:5])))
     return folder / f"{hits[0]}.zip"
 
 
@@ -431,8 +560,7 @@ def _compare(path: Path) -> tuple[dict, dict[str, zipfile.ZipInfo], dict[str, zi
                 same = _matches(zf, info, target)
                 found[rel] = ("same" if same else "changed" if os.path.isfile(target) else "missing", info)
     except BROKEN as e:
-        raise ValueError(f"存档 {path.name} 已损坏，或者不是一个 zip 文件（{e}）。什么都没有改。"
-                         f"可以换一个存档：{PY} tools/savepoint.py list") from e
+        raise ValueError(_t()["broken"].format(name=path.name, e=e, py=PY)) from e
 
     def pick(state: str) -> dict[str, zipfile.ZipInfo]:
         return {rel: info for rel, (s, info) in found.items() if s == state}
@@ -455,7 +583,7 @@ def _scope(only: list[str], members: set[str]) -> tuple[list[str] | None, list[s
             try:
                 text = Path(os.path.realpath(Path(text).expanduser())).relative_to(os.path.realpath(ROOT)).as_posix()
             except ValueError:
-                raise ValueError(f"--only 的路径 {given} 不在项目文件夹里。请写项目里的路径，如 --only theory/") from None
+                raise ValueError(_t()["only_outside"].format(path=given)) from None
         text = text.replace("\\", "/")
         while text.startswith("./"):
             text = text[2:]
@@ -483,34 +611,68 @@ def _stage() -> str:
     return m.group(1).strip() if m else ""
 
 
-def _log_restore(snap_id: str, label: str, pre_id: str) -> bool:
-    """Append one row to the decision table in STATUS.md, leaving every other byte as it was."""
-    path = ROOT / "STATUS.md"
+def _status_lines() -> list[str] | None:
     try:
-        lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+        return (ROOT / "STATUS.md").read_bytes().decode("utf-8").splitlines(keepends=True)
     except (OSError, ValueError):
-        return False
+        return None
+
+
+def _decision_table(lines: list[str]) -> tuple[int, int, int] | None:
+    """Where the decision table of STATUS.md is: (heading line, first table line, line after the
+    table), or None when there is no such heading or no table under it."""
     start = next((i for i, line in enumerate(lines) if line.strip().startswith("## 决策记录")), None)
     if start is None:
-        return False
+        return None
     first = start + 1
     while first < len(lines) and not lines[first].strip():
         first += 1
     end = first
     while end < len(lines) and lines[end].lstrip().startswith("|"):
         end += 1
-    if end == first:
-        return False  # a heading without a table: do not invent one
+    return None if end == first else (start, first, end)  # a heading without a table: do not invent one
+
+
+def _decision_rows() -> list[str]:
+    """The rows of the decision table in STATUS.md as it is now, without its header and separator line."""
+    lines = _status_lines()
+    found = _decision_table(lines) if lines is not None else None
+    if found is None:
+        return []
+    _, first, end = found
+    rows = [line.strip() for line in lines[first + 1:end]]
+    return [row for row in rows if not re.fullmatch(r"\|[\s:|-]*", row)]
+
+
+def _add_rows(rows: list[str], only_missing: bool = False) -> bool:
+    """Append rows to the decision table in STATUS.md, leaving every other byte as it was.
+    only_missing: leave out the rows the table already has."""
+    path = ROOT / "STATUS.md"
+    lines = _status_lines()
+    found = _decision_table(lines) if lines is not None else None
+    if found is None:
+        return False
+    start, first, end = found
+    if only_missing:
+        have = {line.strip() for line in lines[first:end]}
+        rows = [row for row in rows if row not in have]
+    if not rows:
+        return True
     newline = "\r\n" if lines[end - 1].endswith("\r\n") or "\r\n" in lines[start] else "\n"
-    clean = re.sub(r"\s*[|\r\n]+\s*", " ", label).strip()
-    row = f"| {time.strftime('%Y-%m-%d')} | 恢复到存档 {snap_id}（{clean}） | 恢复前的状态存为 {pre_id} |"
+    block = newline.join(rows)
     if lines[end - 1].endswith("\n"):
-        lines.insert(end, row + newline)
+        lines.insert(end, block + newline)
     else:  # the table is the very end of a file without a final newline: keep it that way
         lines[end - 1] += newline
-        lines.insert(end, row)
+        lines.insert(end, block)
     _write_atomic(path, "".join(lines).encode("utf-8"))
     return True
+
+
+def _log_restore(snap_id: str, label: str, pre_id: str) -> bool:
+    """Append one row about this restore to the decision table in STATUS.md."""
+    clean = re.sub(r"\s*[|\r\n]+\s*", " ", label).strip()
+    return _add_rows([_t()["log_row"].format(date=time.strftime("%Y-%m-%d"), id=snap_id, label=clean, pre=pre_id)])
 
 
 # ---------------------------------------------------------------- save points
@@ -545,7 +707,7 @@ def _reserve(folder: Path, base: str) -> tuple[str, Path]:
         if not (folder / f"{snap_id}.zip").exists():
             return snap_id, lock
         os.unlink(lock)
-    raise OSError(f"在 {folder} 里找不到可用的存档编号。")
+    raise OSError(_t()["no_id"].format(folder=folder))
 
 
 def _zip_time(seconds: float) -> tuple[int, int, int, int, int, int]:
@@ -562,7 +724,7 @@ def save(label: str, kind: str = "manual", copy_to: str | Path | None = None) ->
     "skipped_files": the entries of "skipped" that are single files a researcher might miss
     (too large, weights/data, locked, a name that cannot be stored, a link)."""
     if kind not in KINDS:
-        raise ValueError(f"存档类型只能是 {' / '.join(KINDS)}，不能是 {kind!r}。")
+        raise ValueError(_t()["bad_kind"].format(kinds=" / ".join(KINDS), kind=kind))
     label = " ".join(str(label).encode("utf-8", "replace").decode("utf-8").split()) or kind
     folder = ROOT / DIR_NAME
     folder.mkdir(parents=True, exist_ok=True)
@@ -693,6 +855,7 @@ def diff(snap_id: str) -> dict:
 
 def restore(snap_id: str, only: list[str] | None = None, dry_run: bool = False) -> dict:
     """Bring files back from a save point. Nothing is deleted; the current state is saved first.
+    When STATUS.md comes back, the decision-log rows it has now and the save point lacks are kept.
 
     The result says what happened to every file: "restored", "not_restored" (with "reasons":
     path -> a key of HELD), "failed" (could not be written, e.g. open in another program),
@@ -761,9 +924,11 @@ def restore(snap_id: str, only: list[str] | None = None, dry_run: bool = False) 
            "pre_restore": None, "logged": False, "dry_run": dry_run, "only": scope}
     if dry_run or not todo:
         return out
-    pre = save(f"恢复 {snap} 之前", kind="pre-restore")  # if this fails, nothing has been changed
+    pre = save(_t()["pre_label"].format(id=snap), kind="pre-restore")  # if this fails, nothing has been changed
     out["pre_restore"] = pre["id"]
     backed_up = {os.path.normcase(f["path"]) for f in pre["files"]}
+    # The decision log only ever grows: rows written after the save point go back in after STATUS.md does.
+    carried = _decision_rows() if "STATUS.md" in todo else []
     done: list[str] = []
     with zipfile.ZipFile(path) as zf:
         for rel in sorted(todo):
@@ -778,6 +943,11 @@ def restore(snap_id: str, only: list[str] | None = None, dry_run: bool = False) 
             except (OSError, *BROKEN) as e:  # this file stays as it was; the others still come back
                 out["failed"].append({"path": rel, "error": str(e)})
     out["restored"], out["not_restored"] = done, sorted(held)
+    if carried and "STATUS.md" in done:
+        try:
+            _add_rows(carried, only_missing=True)
+        except OSError:
+            pass  # STATUS.md is open somewhere: the rows are still in the pre-restore save point
     if done:
         try:
             out["logged"] = _log_restore(snap, str(meta.get("label", "")), pre["id"])
@@ -789,7 +959,7 @@ def restore(snap_id: str, only: list[str] | None = None, dry_run: bool = False) 
 def prune(keep: int = 20, dry_run: bool = False) -> list[str]:
     """Remove the oldest save points beyond `keep`. Gate save points and the newest pre-restore always stay."""
     if keep < 0:
-        raise ValueError("--keep 不能是负数。")
+        raise ValueError(_t()["negative_keep"])
     snaps = _summaries()
     last_pre = next((s["id"] for s in snaps if s["kind"] == "pre-restore"), None)
     # If the clock was set back, the save point made last sorts below older ones: it stays all the
@@ -804,7 +974,8 @@ def prune(keep: int = 20, dry_run: bool = False) -> list[str]:
             except OSError:
                 stuck.append(snap)
         if stuck:
-            raise OSError(f"这些存档正被别的程序占用，没有删掉：{'、'.join(stuck)}。其余的已经删除。")
+            t = _t()
+            raise OSError(t["stuck"].format(ids=t["sep"].join(stuck)))
     return gone
 
 
@@ -873,18 +1044,19 @@ def _mb(n: float) -> str:
     return f"{n / 2**20:.1f} MB"
 
 
-def _ago(seconds: float) -> str:
-    for size, unit in ((86400, "天"), (3600, "小时"), (60, "分钟")):
+def _ago(seconds: float, t: dict | None = None) -> str:
+    t = t or _t()
+    for size, text in t["ago"]:
         if seconds >= size:
-            return f"{int(seconds // size)} {unit}前"
-    return "刚刚"
+            return text.format(n=int(seconds // size))
+    return t["just_now"]
 
 
-def _when(seconds: float) -> str:
+def _when(seconds: float, t: dict | None = None) -> str:
     try:
         return time.strftime("%Y-%m-%d %H:%M", time.localtime(seconds))
     except (OSError, OverflowError, ValueError):
-        return "日期不明"
+        return (t or _t())["no_date"]
 
 
 def strict(value: object) -> object:
@@ -901,97 +1073,108 @@ def strict(value: object) -> object:
 _strict = strict  # the older name
 
 
-def _show(title: str, paths: list[str], limit: int = 30) -> None:
+def _show(title: str, paths: list[str], limit: int = 30, t: dict | None = None) -> None:
     if paths:
-        print(f"{title}（{len(paths)} 个）：")
+        t = t or _t()
+        print(t["count"].format(title=title, n=len(paths)))
         for rel in paths[:limit]:
             print(f"  {rel}")
         if len(paths) > limit:
-            print(f"  … 还有 {len(paths) - limit} 个")
+            print(t["more"].format(n=len(paths) - limit))
 
 
 def _run(args: argparse.Namespace) -> tuple[object, int]:
     """Do what was asked; print the plain-language report unless --json. Returns (result, exit code)."""
     say = (lambda *a: None) if args.json else print
+    t = _t()
+
+    def show(title: str, paths: list[str], limit: int = 30) -> None:
+        _show(title, paths, limit, t)
     if args.cmd == "save":
         r = save(args.label, args.kind, args.to)
-        say(f"已存档：{r['id']}（{len(r['files'])} 个文件，{_mb(r['bytes'])}）")
-        say(f"位置：{r['zip']}")
+        say(t["saved"].format(id=r["id"], n=len(r["files"]), size=_mb(r["bytes"])))
+        say(t["where"].format(zip=r["zip"]))
         left = r["skipped_files"]
         if left:
-            say(f"没有存进去的文件（{len(left)} 个）：")
+            say(t["left_out"].format(n=len(left)))
             for s in left[:15]:
-                size = f"{_mb(s['size'])}，" if s["size"] is not None else ""
-                say(f"  {s['path']}（{size}{WHY.get(s['why'], s['why'])}）")
+                size = _mb(s["size"]) + t["size_sep"] if s["size"] is not None else ""
+                say(t["left_item"].format(path=s["path"], size=size, why=t["why"].get(s["why"], s["why"])))
             if len(left) > 15:
-                say(f"  … 还有 {len(left) - 15} 个（完整清单在存档里的 {META}）")
+                say(t["left_more"].format(n=len(left) - 15, meta=META))
         if r.get("copy"):
-            say(f"另存了一份：{r['copy']}")
+            say(t["copied"].format(path=r["copy"]))
         elif "copy_error" in r:
-            print(f"错误：存档已经做好，但没能复制到 {args.to}：{r['copy_error']}", file=sys.stderr)
+            print(t["copy_failed"].format(to=args.to, e=r["copy_error"]), file=sys.stderr)
             return r, 1
         return r, 0
     if args.cmd == "list":
         snaps = list_savepoints()
-        say(f"还没有存档。用 {PY} tools/savepoint.py save \"说明\" 做一个。" if not snaps else f"共 {len(snaps)} 个存档（新的在前）：")
+        say(t["none_yet"].format(py=PY) if not snaps else t["n_snaps"].format(n=len(snaps)))
         for s in snaps:
-            say(f"  {s['id']}  [{s['kind']}]  {_when(s['created'])}  {s['n_files']} 个文件  {_mb(s['bytes'])}  {s['label']}")
+            say(t["snap_row"].format(id=s["id"], kind=s["kind"], when=_when(s["created"], t), n=s["n_files"],
+                                     size=_mb(s["bytes"]), label=s["label"]))
         return snaps, 0
     if args.cmd == "diff":
         d = diff(args.id)
         if not args.json:
-            print(f"和存档相比：{d['same']} 个文件没有变化。")
-            _show("改过的文件", d["changed"])
-            _show("存档里有、现在没有的文件", d["missing_now"])
-            _show("存档之后新增的文件", d["new_since"])
+            print(t["diff_same"].format(n=d["same"]))
+            show(t["changed"], d["changed"])
+            show(t["missing_now"], d["missing_now"])
+            show(t["new_since"], d["new_since"])
         return d, 0
     if args.cmd == "restore":
         r = restore(args.id, args.only, dry_run=not args.yes)
         if not args.json:
             # the same --only again: without it the command would do something else than it says
             again = "".join(f" {_quote(p)}" for p in ["--only", *r["only"]]) if r["only"] else ""
-            done = "已恢复" if r["pre_restore"] else "会恢复"
-            print(f"存档 {r['id']}：{done} {len(r['restored'])} 个文件，{r['unchanged']} 个本来就一样。")
-            _show(f"{done}的文件", r["restored"])
-            for why, text in HELD.items():
-                _show(f"没有恢复：{text}", [rel for rel in r["not_restored"] if r["reasons"].get(rel) == why])
-            _show("没能写入的文件（多半正被别的程序打开；关掉它，再运行一次同样的命令）", [f["path"] for f in r["failed"]])
-            _show("--only 里的这些路径，存档里没有（请检查拼写）", r["only_unmatched"])
-            _show("存档之后新增的文件，原样保留", r["kept"], limit=10)
+            done = t["did"] if r["pre_restore"] else t["would"]
+            print(t["restore_head"].format(id=r["id"], done=done, n=len(r["restored"]), same=r["unchanged"]))
+            show(t["restored_files"].format(done=done), r["restored"])
+            for why, text in t["held"].items():
+                show(t["held_title"].format(why=text), [rel for rel in r["not_restored"] if r["reasons"].get(rel) == why])
+            show(t["failed_title"], [f["path"] for f in r["failed"]])
+            show(t["unmatched"], r["only_unmatched"])
+            show(t["kept"], r["kept"], limit=10)
             if r["pre_restore"]:
-                print(f"恢复前的状态存为 {r['pre_restore']}；想撤销这次恢复：{PY} tools/savepoint.py restore {r['pre_restore']}{again} --yes")
+                cmd = f"{PY} tools/savepoint.py restore {r['pre_restore']}{again} --yes"
+                print(t["undo"].format(pre=r["pre_restore"], cmd=cmd))
                 if r["restored"] and not r["logged"]:
-                    print("提示：这次恢复没能记进 STATUS.md 的“决策记录”（文件被占用，或里面没有这张表），请手动补一行。")
+                    print(t["not_logged"])
             elif r["dry_run"] and r["restored"]:
-                print(f"以上只是预览，什么都没有改。确定要恢复，请加 --yes：{PY} tools/savepoint.py restore {r['id']}{again} --yes")
+                print(t["preview"].format(cmd=f"{PY} tools/savepoint.py restore {r['id']}{again} --yes"))
             else:
-                print("没有需要恢复的文件，什么都没有改。")
+                print(t["nothing"])
         if r["failed"]:
-            print(f"错误：有 {len(r['failed'])} 个文件没能恢复：{'、'.join(f['path'] for f in r['failed'][:5])}", file=sys.stderr)
+            paths = t["sep"].join(f["path"] for f in r["failed"][:5])
+            print(t["failed_err"].format(n=len(r["failed"]), paths=paths), file=sys.stderr)
             return r, 1
         return r, 0
     if args.cmd == "runs":
         rows = runs()
-        say("experiments/results/ 里还没有实验运行记录。" if not rows else f"共 {len(rows)} 个实验单元：")
+        say(t["no_runs"] if not rows else t["n_runs"].format(n=len(rows)))
         for r in rows:
-            progress = f"{r['step']}/{r['total']} ({r['percent']:.0f}%)" if r["total"] else f"第 {r['step']} 步"
-            tail = f"  继续：{r['command']}" if r["status"] in ("interrupted", "failed") and r["command"] else ""
-            error = f"  原因：{r['error']}" if r["error"] else ""
-            say(f"[{LABELS[r['status']]}] {r['exp']}/{r['unit']}  {progress}  {_ago(r['age_s'])}{error}{tail}")
+            progress = (f"{r['step']}/{r['total']} ({r['percent']:.0f}%)" if r["total"]
+                        else t["progress_step"].format(step=r["step"]))
+            # An interrupted unit goes on from its checkpoint; a failed one fails again until its cause is fixed.
+            hint = {"interrupted": "resume", "failed": "rerun"}.get(r["status"])
+            tail = t[hint].format(cmd=r["command"]) if hint and r["command"] else ""
+            error = t["reason"].format(error=r["error"]) if r["error"] else ""
+            say(f"[{t['labels'][r['status']]}] {r['exp']}/{r['unit']}  {progress}  {_ago(r['age_s'], t)}{error}{tail}")
         return rows, 0
     gone = prune(args.keep, dry_run=not args.yes)
     if not gone:
-        say("没有需要清理的存档。")
+        say(t["nothing_to_prune"])
     else:
         if not args.json:
-            _show("已删除的存档" if args.yes else "会删除的存档", gone)
+            show(t["pruned"] if args.yes else t["would_prune"], gone)
         if not args.yes:
-            say(f"以上只是预览。确定要删除，请加 --yes：{PY} tools/savepoint.py prune --keep {args.keep} --yes")
+            say(t["prune_preview"].format(cmd=f"{PY} tools/savepoint.py prune --keep {args.keep} --yes"))
     return gone, 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):  # the messages are Chinese; a Windows pipe is often not UTF-8
+    for stream in (sys.stdout, sys.stderr):  # the messages may be Chinese; a Windows pipe is often not UTF-8
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
@@ -1019,7 +1202,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result, code = _run(args)
     except (ValueError, OSError, OverflowError, *BROKEN) as e:  # expected problems: one plain sentence, no traceback
-        print(f"错误：{e}", file=sys.stderr)
+        print(_t()["error"].format(e=e), file=sys.stderr)
         if args.json:  # whoever reads the JSON gets an answer too
             print(json.dumps({"error": str(e)}, ensure_ascii=False, indent=2))
         return 1

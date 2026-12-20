@@ -6,9 +6,14 @@ flips a switch; the lead reads it at the start of every piece of work; ask_revie
 refuses to call a reviewer that is switched off.
 
     python tools/team_config.py          # print the settings in effect (creates team.json if missing)
+    python tools/team_config.py --help   # this text; changes nothing
+
+This command only shows the settings. To change them, use the dashboard (or edit team.json
+by hand): by design only the user and the dashboard change this file.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import time
@@ -191,14 +196,16 @@ def replace(tmp: Path, target: Path) -> None:
             time.sleep(0.05 * (attempt + 1))
 
 
-def save(data: object) -> tuple[dict, list[str]]:
-    """Write the settings. Raises ValueError (and writes nothing) if anything in them is wrong."""
+def save(data: object, path: Path | None = None) -> tuple[dict, list[str]]:
+    """Write the settings (to `path`, default this project's team.json). Raises ValueError (and
+    writes nothing) if anything in them is wrong."""
     cfg, problems = clean(data)
     if problems:
         raise ValueError("；".join(problems))
-    tmp = PATH.with_suffix(".json.tmp")
+    target = Path(path) if path is not None else PATH
+    tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({"_说明": NOTE, **cfg}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    replace(tmp, PATH)
+    replace(tmp, target)
     return cfg, problems
 
 
@@ -241,9 +248,16 @@ def device_enabled(cfg: dict, device: dict) -> bool:
     return bool(device.get("available")) and bool(cfg["devices"].get(device["id"], device.get("default_on", False)))
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
+    # first, so that --help (or a wrong argument) stops here and never creates team.json
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args(argv)
     print(json.dumps(ensure(), ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

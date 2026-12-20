@@ -9,7 +9,7 @@
 
 (Where there is no "python" command, as on many macOS / Linux systems, write "python3".)
 
-What it does with each file of the workflow (rules, team members, shortcuts, tools, tests, guides):
+What it does with each file of the workflow (rules, team members, shortcuts, tools, guides):
 
     not in your project yet                          -> added
     you never changed it, and there is a new version -> replaced
@@ -91,8 +91,8 @@ TEXT = {
         "add": ("会新增", "已新增"), "replace": ("会替换（你没有改过的文件）", "已替换（你没有改过的文件）"),
         "keep": ("你改过的文件：保留你的版本，新版本会放在旁边的 <文件名>.new",
                  "你改过的文件：保留了你的版本，新版本放在旁边的 <文件名>.new"),
-        "overwritten": ("其中这些是你的版本和新版本不同、按 --overwrite 换成新版本的（旧版本在存档里）",
-                        "其中这些是你的版本和新版本不同、按 --overwrite 换成了新版本的（旧版本在存档里）"),
+        "overwritten": ("和新版本不同、但按 --overwrite 会换成新版本的文件（旧版本会存进存档）",
+                        "和新版本不同、按 --overwrite 换成了新版本的文件（旧版本在存档里）"),
         "gone": "新版本里已经没有这些文件（没有删除；确认不用了可以自己删）",
         "skipped": "新版本想写到不允许更新的位置，已跳过",
         "failed": "没能写入（多半正被别的程序打开；关掉它，再运行一次同样的命令）",
@@ -102,10 +102,13 @@ TEXT = {
                   "如果你没有改过规则和工具，可以在命令后面加 --overwrite，让它们直接换成新版本（换之前的版本都在存档里）。",
         "settings": ".claude/settings.json 保留的是你的版本。新版本里多出下面这些，要由组长在你同意之后加进去：",
         "perm": "  权限（{list}）：{rule}", "hook": "  钩子（{event}{matcher}）：{command}",
-        "hook_replace": "  钩子（{event}{matcher}）：把原来的 {old} 换成 {command}（不要两条都留，否则每件事会记两次）", "matcher": "，匹配 {m}",
+        "hook_replace": "  钩子（{event}{matcher}）：把原来的 {old}{old_matcher} 换成 {command}（不要两条都留，否则每件事会记两次）", "matcher": "，匹配 {m}",
+        "old_matcher": "（原来匹配 {m}）", "old_no_matcher": "（原来没有匹配条件）",
         "other": "  其他设置项：{key}", "unreadable": "  （你的 settings.json 不是合法的 JSON，没法逐项比较；请对照 settings.json.new）",
         "none_new": "  （没有新的权限或钩子，只是写法不同）",
         "savepoint": "更新前的状态已存档：{id}", "where": "位置：{zip}", "undo": "想撤销这次更新：{cmd}",
+        "undo_adapt": "撤销之后再运行 {py} tools/adapt.py，让给 {lead} 用的文件也回到旧的规则。",
+        "relink": "给 {lead} 用的活动记录钩子还指向另一个文件夹（这个项目被复制或移动过）。把同样的命令加上 --yes 再运行一次，就会重新生成。",
         "adapt_ok": "组长不是 Claude：已重新生成给 {lead} 用的文件。",
         "adapt_failed": "组长不是 Claude，但给它用的文件没能重新生成（{error}）。请运行：{py} tools/adapt.py",
         "uptodate": "已经是最新的，什么都不用改。", "nothing": "这次没有要写入的文件。",
@@ -138,8 +141,8 @@ TEXT = {
         "add": ("Will be added", "Added"), "replace": ("Will be replaced (files you never changed)", "Replaced (files you never changed)"),
         "keep": ("Files you changed: yours stays, the new version will be put next to it as <name>.new",
                  "Files you changed: yours was kept, the new version is next to it as <name>.new"),
-        "overwritten": ("Of these, your version differs from the new one and will be replaced because of --overwrite (the old version goes into the save point)",
-                        "Of these, your version differed from the new one and was replaced because of --overwrite (the old version is in the save point)"),
+        "overwritten": ("Your version differs from the new one, but it will be replaced because of --overwrite (the old version goes into the save point)",
+                        "Your version differed from the new one and was replaced because of --overwrite (the old version is in the save point)"),
         "gone": "No longer part of the workflow (not deleted; remove them yourself if you do not need them)",
         "skipped": "The new version wanted to write to a place that is never updated; skipped",
         "failed": "Could not be written (probably open in another program; close it and run the same command again)",
@@ -150,10 +153,13 @@ TEXT = {
                   "If you never changed the rules or the tools, add --overwrite to the command to take the new versions (the old ones go into the save point).",
         "settings": ".claude/settings.json: your version was kept. The new version has these extra entries; the lead should add them once you agree:",
         "perm": "  permission ({list}): {rule}", "hook": "  hook ({event}{matcher}): {command}",
-        "hook_replace": "  hook ({event}{matcher}): replace the old {old} with {command} (do not keep both, or every event is recorded twice)", "matcher": ", matching {m}",
+        "hook_replace": "  hook ({event}{matcher}): replace the old {old}{old_matcher} with {command} (do not keep both, or every event is recorded twice)", "matcher": ", matching {m}",
+        "old_matcher": " (which matched {m})", "old_no_matcher": " (which had no matcher)",
         "other": "  other setting: {key}", "unreadable": "  (your settings.json is not valid JSON, so it cannot be compared entry by entry; compare it with settings.json.new)",
         "none_new": "  (no new permissions or hooks; only the wording differs)",
         "savepoint": "The state before the update was saved: {id}", "where": "Location: {zip}", "undo": "To undo this update: {cmd}",
+        "undo_adapt": "After undoing, also run {py} tools/adapt.py so the files for {lead} follow the old rules again.",
+        "relink": "The activity hooks for {lead} still point at another folder (this project was copied or moved). Run the same command again with --yes to generate them again.",
         "adapt_ok": "The lead is not Claude: the files for {lead} were generated again.",
         "adapt_failed": "The lead is not Claude, but its files could not be generated again ({error}). Run: {py} tools/adapt.py",
         "uptodate": "Already up to date; nothing to change.", "nothing": "There is nothing to write this time.",
@@ -282,8 +288,8 @@ def _read(path: Path) -> bytes:
 
 def settings_news(mine: str, theirs: str) -> dict:
     """What the new settings.json has that the project's does not: {"permissions": [{"list", "rule"}],
-    "hooks": [{"event", "matcher", "command"}], "replace_hooks": [{"event", "matcher", "old", "command"}] (the same hook
-    script under a new command line: the old line must go, or the script runs twice), "other": [top-level keys], "unreadable": bool}. "unreadable": the project's file is not valid
+    "hooks": [{"event", "matcher", "command"}], "replace_hooks": [{"event", "matcher", "old", "old_matcher", "command"}] (the same
+    hook script under a new command line or matcher: the old line must go, or the script runs twice), "other": [top-level keys], "unreadable": bool}. "unreadable": the project's file is not valid
     JSON, so nothing could be compared and the lists are empty."""
     out: dict = {"permissions": [], "hooks": [], "replace_hooks": [], "other": [], "unreadable": False}
 
@@ -324,6 +330,7 @@ def settings_news(mine: str, theirs: str) -> dict:
         return found
 
     have_hooks = set(hooks(old))
+    wanted = set(hooks(new))
     out["replace_hooks"] = []
     for e, m, c in dict.fromkeys(hooks(new)):
         if (e, m, c) in have_hooks:
@@ -331,9 +338,12 @@ def settings_news(mine: str, theirs: str) -> dict:
         # The same hook script under a new command line (e.g. a shell-neutral form): adding it beside the old
         # one would run the script twice per event, so report it as a replacement of the old line.
         script = next((s for s in ("dashboard_hook.py",) if s in c), "")
-        olds = [oc for oe, om, oc in have_hooks if script and oe == e and om == m and script in oc]
+        # The matcher may have changed too (e.g. widened): the old line is found by event and script alone,
+        # unless the new version still has that very line.
+        olds = sorted({(om, oc) for oe, om, oc in have_hooks
+                       if script and oe == e and script in oc and (oe, om, oc) not in wanted})
         if olds:
-            out["replace_hooks"] += [{"event": e, "matcher": m, "old": oc, "command": c} for oc in sorted(olds)]
+            out["replace_hooks"] += [{"event": e, "matcher": m, "old": oc, "old_matcher": om, "command": c} for om, oc in olds]
         else:
             out["hooks"].append({"event": e, "matcher": m, "command": c})
     out["other"] += [key for key in new if key not in ("permissions", "hooks") and new[key] != old.get(key)]
@@ -461,7 +471,9 @@ def _plan(source: Path, overwrite: bool) -> tuple[dict, dict[str, bytes], dict[s
     for key in ("add", "replace", "keep", "mine", "same", "gone", "stale", "skipped", "new_copies", "overwritten", "pending"):
         out[key].sort()
     out["changes"] = len(out["add"]) + len(out["replace"]) + len(out["new_copies"])
-    out["up_to_date"] = not out["changes"] and not out["keep"]
+    # a non-Claude lead's hooks that still name the folder the project was copied or moved from
+    out["relink"] = (_lead() or "") if _lead_hooks_stale() else ""
+    out["up_to_date"] = not out["changes"] and not out["keep"] and not out["relink"]
     return out, content, hashes, kept
 
 
@@ -475,7 +487,8 @@ def plan(source: Path, overwrite: bool = False) -> dict:
     them, they hold nothing the file next to them does not), "skipped".
     "settings": what is new in settings.json when it is kept (see settings_news), else None.
     "has_record": False for a project made before .workflow.json existed. "changes": how many files
-    would be written. "commit" / "plugin_version": which version the source is ("" when unknown). Raises ValueError with a plain sentence when the update cannot be planned."""
+    would be written. "relink": the non-Claude lead whose generated hooks name another folder (the project
+    was copied or moved), else ""; apply generates its files again even when no file changes. "commit" / "plugin_version": which version the source is ("" when unknown). Raises ValueError with a plain sentence when the update cannot be planned."""
     return _plan(source, overwrite)[0]
 
 
@@ -489,22 +502,43 @@ def _savepoint() -> types.ModuleType | None:
     return savepoint
 
 
+def _lead() -> str | None:
+    """The project's lead when it is not Claude (its files are generated by tools/adapt.py), else None."""
+    lead = _team().get("lead")
+    return None if not isinstance(lead, str) or lead in ("", "claude") else lead
+
+
+def _in_project(task: str) -> object:
+    """Run adapt.<task>() for the project being updated (ROOT), not for the folder this script lies in."""
+    import adapt
+    import team_config
+    inventory = adapt.inventory  # finds the project's own skills (.claude/skills) from its ROOT
+    saved = (adapt.ROOT, team_config.ROOT, team_config.PATH, inventory.ROOT)
+    adapt.ROOT = team_config.ROOT = inventory.ROOT = ROOT
+    team_config.PATH = ROOT / "team.json"
+    try:
+        return getattr(adapt, task)()
+    finally:
+        adapt.ROOT, team_config.ROOT, team_config.PATH, inventory.ROOT = saved
+
+
+def _lead_hooks_stale() -> bool:
+    """Whether a non-Claude lead's generated hooks name another folder (the project was copied or moved)."""
+    if not _lead():
+        return False
+    try:
+        return bool(_in_project("hooks_stale"))
+    except Exception:  # an older adapt.py without the check, or a broken one: nothing to say
+        return False
+
+
 def _follow_lead() -> dict | None:
     """Generate the files of a lead other than Claude again (AGENTS.md and the like), so they follow the new rules."""
-    lead = _team().get("lead")
-    if not isinstance(lead, str) or lead in ("", "claude"):
+    lead = _lead()
+    if not lead:
         return None
     try:
-        import adapt
-        import team_config
-        inventory = adapt.inventory  # finds the project's own skills (.claude/skills) from its ROOT
-        saved = (adapt.ROOT, team_config.ROOT, team_config.PATH, inventory.ROOT)
-        adapt.ROOT = team_config.ROOT = inventory.ROOT = ROOT
-        team_config.PATH = ROOT / "team.json"
-        try:
-            result = adapt.apply()
-        finally:
-            adapt.ROOT, team_config.ROOT, team_config.PATH, inventory.ROOT = saved
+        result = _in_project("apply")
         return {"ok": True, "lead": lead, "written": list(result.get("written", [])), "notes": list(result.get("notes", []))}
     except Exception as e:  # the update itself is done; the user is told how to do this step by hand
         return {"ok": False, "lead": lead, "error": str(e) or type(e).__name__}
@@ -587,7 +621,7 @@ def apply(source: Path, overwrite: bool = False) -> dict:
                                        extra={"plugin_version": plugin_version, "kept": dict(sorted(kept.items()))})
         except OSError as e:
             out["failed"].append({"path": MANIFEST, "error": str(e)})
-    if out["changes"]:
+    if out["changes"] or out["relink"]:  # also when only the hooks name a folder the project was moved from
         out["adapt"] = _follow_lead()
     undone = {f["path"] for f in out["failed"]}
     for key in ("add", "replace", "overwritten", "new_copies"):  # what failed is reported as failed, not as done
@@ -708,7 +742,8 @@ def report(result: dict) -> str:
                 lines.append(t["more"].format(n=len(paths) - SHOWN))
 
     group(t["add"][applied], result["add"])
-    group(t["replace"][applied], result["replace"])
+    # a file replaced because of --overwrite differs from the new version: never listed as one the user never changed
+    group(t["replace"][applied], [rel for rel in result["replace"] if rel not in result["overwritten"]])
     group(t["overwritten"][applied], result["overwritten"])
     group(t["keep"][applied], result["keep"])
     if result.get("settings") is not None:
@@ -717,7 +752,11 @@ def report(result: dict) -> str:
         lines.extend(t["perm"].format(**p) for p in news["permissions"])
         lines.extend(t["hook"].format(event=h["event"], command=h["command"],
                                       matcher=t["matcher"].format(m=h["matcher"]) if h["matcher"] else "") for h in news["hooks"])
-        lines.extend(t["hook_replace"].format(event=h["event"], old=h["old"], command=h["command"],
+        def old_matcher(h: dict) -> str:  # said only when the matcher changed too: the lead must find the old group
+            m = h.get("old_matcher", h["matcher"])
+            return "" if m == h["matcher"] else t["old_matcher"].format(m=m) if m else t["old_no_matcher"]
+
+        lines.extend(t["hook_replace"].format(event=h["event"], old=h["old"], command=h["command"], old_matcher=old_matcher(h),
                                               matcher=t["matcher"].format(m=h["matcher"]) if h["matcher"] else "")
                      for h in news.get("replace_hooks", []))
         lines.extend(t["other"].format(key=key) for key in news["other"])
@@ -743,6 +782,11 @@ def report(result: dict) -> str:
             paths = _undo_paths(changed) + ([MANIFEST] if result["has_record"] else [])
             lines.append(t["undo"].format(cmd=f"{_py()} tools/savepoint.py restore {_quote(result['savepoint'])} --only "
                                               + " ".join(_quote(p) for p in paths) + " --yes"))
+            adapted = result.get("adapt")
+            if adapted and adapted.get("ok"):  # the save point never holds a lead's generated files: adapt.py rebuilds them
+                lines.append(t["undo_adapt"].format(py=_py(), lead=adapted["lead"]))
+    if result.get("relink") and not applied:
+        lines.append(t["relink"].format(lead=result["relink"]))
     adapt = result.get("adapt")
     if adapt:
         lines.append(t["adapt_ok"].format(lead=adapt["lead"]) if adapt["ok"]

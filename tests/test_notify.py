@@ -1004,7 +1004,7 @@ class CommandLine(Sandbox):
         self.assertEqual(self.posts[-1][1]["title"], "Hello")
         self.clock[0] = self.at(2)
         code, out = self.run_cli("send", "Hello", "World", "--no-desktop")
-        self.assertEqual((code, out), (0, "1 notice(s) went out.\nIt is quiet hours: the phone message will arrive afterwards.\n"))
+        self.assertEqual((code, out), (0, "Nothing went out this time.\nIt is quiet hours: the phone message will arrive afterwards.\n"))
         code, out = self.run_cli("topic")
         self.assertRegex(out.splitlines()[-1], r"^ear-[A-Za-z0-9_-]{32}$")
         with self.assertRaises(SystemExit) as usage:

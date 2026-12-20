@@ -38,7 +38,7 @@ A multi-agent research workflow. One model leads a small team (a literature scou
 /easy-research:new
 ```
 
-The last command creates a research project folder and tells you what to do next: open that folder in Claude Code, write your idea, type `/kickoff`. If you open the dashboard, it follows your browser's language the first time; click **English** at the top right if it shows Chinese. That also tells the lead to talk to you in English.
+The last command creates a research project folder and tells you what to do next: open that folder in Claude Code, write your idea, type `/kickoff`. The new project is set to the language you wrote to it in (English or Chinese). To change it, open the dashboard and click **English** / **中文** at the top right; the lead then talks to you in that language too.
 
 If something goes wrong:
 
@@ -50,19 +50,18 @@ If something goes wrong:
 
 **Or download it directly:**
 
-1. Download or clone this repository and open the folder with Claude Code.
-2. Start the dashboard: `python tools/dashboard.py --open` (on Windows you can double-click `启动面板.bat`; on macOS / Linux run `./start_dashboard.sh`).
-3. Click **English** at the top right. This also tells the lead to talk to you in English.
-4. Write your idea under "My idea" on the Overview page and save it (it is stored in `00_idea/idea.md`).
-5. Type `/kickoff` to Claude.
+1. Download: on this repository's GitHub page, click the green **Code** button → **Download ZIP**, and unzip it (or `git clone` it, if you use git). The unzipped folder is the template. It is public, so do not do your research in it.
+2. Open a terminal in that folder (Windows: open the folder in File Explorer, right-click an empty spot → **Open in Terminal**, or on Windows 10 Shift + right-click → **Open PowerShell window here**. If unzipping made a folder inside a folder of the same name, go into the one where you can see the `tools` folder; macOS / Linux: open a terminal and `cd` into the folder), and run:
+   ```
+   python tools/new_project.py ../my-research --lang en
+   ```
+   This makes your own research project folder, `my-research`, **next to** the template folder (`../` means "one level up", so the two folders sit side by side). `--lang en` makes it an English project from the start. Keep unpublished ideas only here.
+3. Open the new `my-research` folder with Claude Code.
+4. To see the dashboard: in `my-research`, double-click `启动面板.bat` (Windows), or in a terminal there run `./start_dashboard.sh` (macOS / Linux) or `python tools/dashboard.py --open`. Click **English** / **中文** at the top right to change the language; the lead then talks to you in that language too.
+5. Write your idea in `00_idea/idea.md` (or under "My idea" on the dashboard's Overview page, then save).
+6. Type `/kickoff` to Claude.
 
 "Before you start" at the top of the Overview page lists what is still missing.
-
-This repository is a template. For your own research, create a separate project folder first, so that unpublished ideas never end up in a public repository:
-
-```
-python tools/new_project.py ../my-research
-```
 
 ## Folders
 
@@ -72,7 +71,7 @@ python tools/new_project.py ../my-research
 | `.claude/` | The team members' roles, the shortcut commands, the dashboard's recording hooks |
 | `tools/` | Dashboard, outside review, search, download, machine inventory, the generator for other leads, new-project script |
 | `tests/` | This template's own automated tests: `python -m unittest discover -s tests` (new research projects do not get it) |
-| `team.json` | Team settings, created the first time the dashboard opens and written by it (not committed) |
+| `team.json` | Team settings, created the first time the dashboard opens (or by `new_project.py --lang`) and written by the dashboard (not committed) |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | What each research stage produces |
 
 ## Things you must know

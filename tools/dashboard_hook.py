@@ -16,6 +16,7 @@ What it does NOT store: the text you type, file contents, or full command lines.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -42,7 +43,7 @@ def target_of(tool: str, inp: dict) -> str:
             return clip(p[len(root) + 1:] if p.lower().startswith(root.lower() + "/") else p, 120)
     if tool in ("Bash", "PowerShell"):
         # the human-readable description if there is one, otherwise only the program name
-        return clip(inp.get("description") or str(inp.get("command", "")).strip().split(" ")[0], 100)
+        return clip(first(inp, "description") or program_of(inp.get("command")), 100)
     if tool in ("WebSearch",):
         return clip(inp.get("query"), 100)
     if tool in ("WebFetch",):
@@ -51,6 +52,34 @@ def target_of(tool: str, inp: dict) -> str:
         return clip(inp.get("pattern"), 80)
     if tool == "Skill":
         return clip(inp.get("skill"), 80)
+    return ""
+
+
+PROGRAM = re.compile(r"[A-Za-z0-9_.+-]{1,60}")
+SETTERS = {"env", "export", "set", "setx"}
+
+
+def program_of(command) -> str:
+    """Only the name of the program a command line runs, never its arguments.
+
+    A line can start by setting a variable (`HF_TOKEN=hf_x python train.py`, `$env:KEY='x'; python ...`,
+    `export KEY=x && ...`), so variable settings are skipped, whole parts of the line that only set one are
+    skipped, and the name is kept only when it looks like a program name. Anything else gives "".
+    """
+    if isinstance(command, (list, tuple)):  # some leads send the command as a list of words
+        command = " ".join(str(w) for w in command)
+    for part in re.split(r"&&|\|\||[;|\n]", str(command or "")):
+        words = part.split()
+        if words and words[0].lower().startswith("$env:"):
+            continue  # PowerShell: `$env:KEY = 'value'` sets a variable, with or without spaces around "="
+        while words and ("=" in words[0] or words[0].lower() in SETTERS or words[0] == "&"):
+            words.pop(0)
+        if not words:
+            continue
+        rest = " ".join(words)
+        end = rest.find(rest[0], 1) if rest[0] in "\"'" else -1  # a quoted program path may hold spaces
+        name = (rest[1:end] if end > 0 else words[0]).replace("\\", "/").rsplit("/", 1)[-1]
+        return name if PROGRAM.fullmatch(name) else ""
     return ""
 
 
@@ -69,7 +98,8 @@ def from_codex(data: dict) -> None:
         data["agent_type"] = str(data["agent_type"]).replace("_", "-")
     if data.get("hook_event_name") == "PermissionRequest":
         data["hook_event_name"] = "Notification"
-        data["message"] = f"Codex 在等你批准：{tool} {first(inp, 'description', 'command')}"
+        # the description if there is one, otherwise only the program's name: never the command line itself
+        data["message"] = f"Codex 在等你批准：{tool} {first(inp, 'description') or program_of(inp.get('command'))}".rstrip()
         data["notification_type"] = "permission"
         data.pop("tool_name", None)
     elif tool.endswith("spawn_agent"):  # seen as "collaborationspawn_agent" (Codex CLI 0.171)

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import string
 import sys
 import urllib.parse
 import urllib.request
@@ -54,14 +55,35 @@ def short(text: str | None, n: int = 320) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def search_arxiv(q: str, limit: int) -> None:
+# Words arXiv does not index (the usual English stop words). Asked to require one of them, arXiv finds
+# nothing at all, so a pasted title such as "Adam: A Method for Stochastic Optimization" would come back empty.
+STOPWORDS = {"a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it", "no",
+             "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these", "they", "this",
+             "to", "was", "will", "with"}
+
+
+def arxiv_words(q: str) -> list[str]:
+    """The words of a query that arXiv can match: brackets become spaces (arXiv answers 400 to an unbalanced one,
+    and notation such as O(1/t) is common here), punctuation at either end is dropped, and so are stop words
+    (unless the query has nothing else)."""
+    q = q.translate(str.maketrans("()[]{}", "      "))
+    words = [w.strip(string.punctuation) for w in q.split()]
+    words = [w for w in words if w]
+    return [w for w in words if w.lower() not in STOPWORDS] or words
+
+
+def search_arxiv(q: str, limit: int) -> int:
+    words = arxiv_words(q)
+    if not words:
+        return 0
     url = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode(
         # every word must appear; without the explicit AND, arXiv matches any single word
-        {"search_query": " AND ".join(f"all:{w}" for w in q.split()), "max_results": limit, "sortBy": "relevance"}
+        {"search_query": " AND ".join(f"all:{w}" for w in words), "max_results": limit, "sortBy": "relevance"}
     )
     ns = {"a": "http://www.w3.org/2005/Atom"}
     root = ET.fromstring(get(url))
-    for e in root.findall("a:entry", ns):
+    entries = root.findall("a:entry", ns)
+    for e in entries:
         arxiv_id = e.findtext("a:id", "", ns).rsplit("/abs/", 1)[-1]
         authors = [a.findtext("a:name", "", ns) for a in e.findall("a:author", ns)]
         print(f"- arxiv:{arxiv_id}  ({e.findtext('a:published', '', ns)[:10]})")
@@ -69,6 +91,7 @@ def search_arxiv(q: str, limit: int) -> None:
         print(f"  {', '.join(authors[:4])}{' et al.' if len(authors) > 4 else ''}")
         print(f"  {short(e.findtext('a:summary', '', ns))}")
         print(f"  https://arxiv.org/abs/{arxiv_id}\n")
+    return len(entries)
 
 
 def abstract_from_index(idx: dict | None) -> str:
@@ -78,11 +101,12 @@ def abstract_from_index(idx: dict | None) -> str:
     return " ".join(w for _, w in words)
 
 
-def search_papers(q: str, limit: int) -> None:
+def search_papers(q: str, limit: int) -> int:
     url = "https://api.openalex.org/works?" + urllib.parse.urlencode(
         {"search": q, "per-page": limit, "sort": "relevance_score:desc"}
     )
-    for w in json.loads(get(url)).get("results", []):
+    results = json.loads(get(url)).get("results") or []
+    for w in results:
         src = ((w.get("primary_location") or {}).get("source") or {}).get("display_name") or "unknown venue"
         oa = (w.get("open_access") or {}).get("oa_url")
         authors = [a["author"]["display_name"] for a in w.get("authorships", [])]
@@ -91,32 +115,38 @@ def search_papers(q: str, limit: int) -> None:
         print(f"  doi: {w.get('doi') or 'none'}")
         print(f"  free full text: {oa or 'NOT AVAILABLE (paywalled: ask the user to fetch it through the library)'}")
         print(f"  {short(abstract_from_index(w.get('abstract_inverted_index')))}\n")
+    return len(results)
 
 
-def search_github(q: str, limit: int) -> None:
+def search_github(q: str, limit: int) -> int:
     url = "https://api.github.com/search/repositories?" + urllib.parse.urlencode(
         {"q": q, "sort": "stars", "order": "desc", "per_page": limit}
     )
-    for r in json.loads(get(url)).get("items", []):
+    repos = json.loads(get(url)).get("items") or []
+    for r in repos:
         lic = (r.get("license") or {}).get("spdx_id") or "NO LICENSE"
         print(f"- github:{r['full_name']}  ★{r['stargazers_count']}  {r.get('language') or '?'}  "
               f"license: {lic}  size: {r['size'] / 1024:.1f} MB  updated: {r['pushed_at'][:10]}")
         print(f"  {short(r.get('description'))}")
         print(f"  {r['html_url']}\n")
+    return len(repos)
 
 
-def search_hf(q: str, limit: int, kind: str) -> None:
+def search_hf(q: str, limit: int, kind: str) -> int:
     from huggingface_hub import HfApi
 
     api = HfApi()
     items = (api.list_models if kind == "model" else api.list_datasets)(
         search=q, sort="downloads", limit=limit
     )
+    found = 0
     for it in items:
+        found += 1
         tags = [t for t in (it.tags or []) if t.startswith(("license:", "arxiv:", "task_categories:"))][:5]
         print(f"- hf-{kind}:{it.id}  downloads: {it.downloads}  likes: {it.likes}")
         print(f"  {' '.join(tags) or 'no license tag'}")
         print(f"  https://huggingface.co/{'' if kind == 'model' else 'datasets/'}{it.id}\n")
+    return found
 
 
 def main() -> int:
@@ -133,16 +163,19 @@ def main() -> int:
     limit = max(1, min(args.limit, 50))
     try:
         if args.source == "arxiv":
-            search_arxiv(args.query, limit)
+            found = search_arxiv(args.query, limit)
         elif args.source == "papers":
-            search_papers(args.query, limit)
+            found = search_papers(args.query, limit)
         elif args.source == "github":
-            search_github(args.query, limit)
+            found = search_github(args.query, limit)
         else:
-            search_hf(args.query, limit, args.source.split("-")[1])
+            found = search_hf(args.query, limit, args.source.split("-")[1])
     except Exception as e:  # network errors, rate limits
         print(f"SEARCH FAILED ({args.source}): {e}", file=sys.stderr)
         return 1
+    if not found:
+        # say so: an empty answer must not look like "no such work exists"
+        print(f'No results for "{args.query}" ({args.source}). Try fewer or other words.', file=sys.stderr)
     return 0
 
 

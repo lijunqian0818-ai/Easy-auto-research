@@ -89,7 +89,6 @@ WAITING_KINDS = {"permission_prompt": "permission", "elicitation_dialog": "permi
 GATES = {1: 1, 2: 2, 3: 3, 5: 4, 6: 5}  # stage -> the number of its gate (stages 0 and 4 have none)
 # Patterns are kept as text and compiled when first used: this module is imported by every hook event, and
 # almost none of them needs a pattern.
-_ROW = r"^\|\s*(\d)\s+([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$"  # as in dashboard.parse_status
 _TOKEN = r"[A-Za-z0-9_-]{1,128}"
 _NAME = r'[^\\/:*?"<>|\x00-\x1f]{1,120}'
 
@@ -99,7 +98,7 @@ TEXT = {
         "stages": ["澄清想法", "文献与新颖性", "理论建模 + 实验方案", "实验", "写作", "审稿与修改", "定稿"],
         "gate_t": "关卡 {g} 在等你决定", "gate_t0": "在等你决定",
         "gate_b": "阶段 {n}（{name}）做到了关卡 {g}。", "gate_b0": "阶段 {n}（{name}）停下来等你决定。",
-        "gate_how": "请回到 Claude Code 看组长的汇报：同意就输入 /next，要返工就输入“/next 不通过：”再写上要改什么。",
+        "gate_how": "请回到 {via} 看组长的汇报：同意就输入 {cmd}，要返工就输入“{cmd} 不通过：”再写上要改什么。",
         "perm_t": "等你批准", "perm_b": "组长要做一步需要你同意的操作，请回到窗口点一下。",
         "perm_late": "组长等你批准已经 {dur}，工作停在这里。",
         "idle_t": "等你回复", "idle_b": "组长这一轮做完了，在等你说下一步。", "idle_late": "组长已经等了你 {dur}。",
@@ -130,7 +129,7 @@ TEXT = {
         "s_channels": "手机渠道（存在本机用户文件夹，不在项目里）", "on": "开", "is_off": "关", "yes": "是", "no": "否",
         "set": "已填写", "not_set": "未填写", "e_gate": "关卡", "e_permission": "等你批准或回复", "e_run": "实验", "e_lead_error": "组长出错",
         "desktop": "电脑通知", "phone_off": "提示：这个项目的手机提醒开关是关的，平时不会发到手机。",
-        "nothing": "现在没有要发的提醒。", "n_sent": "发出了 {n} 条提醒。",
+        "nothing": "现在没有要发的提醒。", "n_sent": "发出了 {n} 条提醒。", "none_sent": "这次没有发出提醒。",
         "held": "现在是免打扰时间，手机消息会在之后一起送达。", "capped": "今天的手机提醒已到上限，没有发到手机。",
         "topic": "这是一个新的 ntfy 主题（别人猜不到）。在手机的 ntfy 应用里订阅它，再把它填进面板：",
     },
@@ -140,7 +139,7 @@ TEXT = {
                    "Review and revision", "Final version"],
         "gate_t": "gate {g} is waiting for your decision", "gate_t0": "waiting for your decision",
         "gate_b": "Stage {n} ({name}) has reached gate {g}. ", "gate_b0": "Stage {n} ({name}) has stopped for your decision. ",
-        "gate_how": "Go back to Claude Code and read the lead's report: type /next to approve, or type \"/next not approved:\" followed by what to change.",
+        "gate_how": "Go back to {via} and read the lead's report: type {cmd} to approve, or type \"{cmd} not approved:\" followed by what to change.",
         "perm_t": "waiting for your approval", "perm_b": "The lead wants to do something that needs your consent. Please go back to the window.",
         "perm_late": "The lead has been waiting {dur} for your approval. Work has stopped there.",
         "idle_t": "waiting for your reply", "idle_b": "The lead finished this round and is waiting for your next word.",
@@ -174,7 +173,7 @@ TEXT = {
         "set": "filled in", "not_set": "not filled in", "e_gate": "gate", "e_permission": "approval or reply wanted", "e_run": "experiments",
         "e_lead_error": "lead stopped on an error",
         "desktop": "computer", "phone_off": "Note: phone messages are switched off for this project, so normally nothing goes to the phone.",
-        "nothing": "Nothing to send right now.", "n_sent": "{n} notice(s) went out.",
+        "nothing": "Nothing to send right now.", "n_sent": "{n} notice(s) went out.", "none_sent": "Nothing went out this time.",
         "held": "It is quiet hours: the phone message will arrive afterwards.", "capped": "Today's phone limit is reached; nothing went to the phone.",
         "topic": "A new ntfy topic that nobody can guess. Subscribe to it in the ntfy app on your phone, then paste it into the dashboard:",
     },
@@ -812,11 +811,26 @@ def _gates() -> dict[int, bool]:
     except OSError:
         return {}
     out = {}
-    for row in re.finditer(_ROW, text, re.M):
-        raw = row.group(3)
+    for n, _name, raw, _gate in _status_rows(text):
         done = "✅" in raw or "完成" in raw
-        out[int(row.group(1))] = not done and ("🚦" in raw or "等待" in raw or "待你" in raw)
+        out[n] = not done and ("🚦" in raw or "等待" in raw or "待你" in raw)
     return out
+
+
+def _status_rows(text: str) -> list[tuple[int, str, str, str]]:
+    """The stage rows of STATUS.md as (number, name, state, gate), read by tools/board.py. Taken apart by hand, never
+    by a pattern: one long odd line made a pattern run for minutes. Kept here too for when board.py is missing."""
+    try:
+        return _tool("board").status_rows(text)
+    except Exception:
+        pass
+    rows = []
+    for line in text.splitlines():
+        line = line.strip()
+        cells = [c.strip() for c in line[1:-1].split("|")] if len(line) > 1 and line[0] == line[-1] == "|" else []
+        if len(cells) == 3 and cells[1] and re.match(r"\d\s+\S", cells[0]):
+            rows.append((int(cells[0][0]), cells[0][1:].strip(), cells[1], cells[2]))
+    return rows
 
 
 def _waiting_kind(kind: str, message: str = "") -> str:
@@ -920,11 +934,25 @@ def _run_note(items: list[dict], cfg: dict, t: dict, name: str) -> dict:
 
 def _gate_text(n: int, t: dict, name: str) -> tuple[str, str]:
     """Title and body for stage n at its gate. They name the gate, as the guides and /next do (stage 4 has no gate,
-    so stages 5 and 6 stop at gates 4 and 5), and say how to answer: in Claude Code, not in the message."""
+    so stages 5 and 6 stop at gates 4 and 5), and say how to answer: in the lead's program, not in the message."""
     stage, g = t["stages"][n] if 0 <= n < len(t["stages"]) else "", GATES.get(n)
+    how = t["gate_how"].format(**_lead_how())
     if g is None:  # a stage without a gate that was marked 🚦 all the same
-        return name + t["sep"] + t["gate_t0"], t["gate_b0"].format(n=n, name=stage) + t["gate_how"]
-    return name + t["sep"] + t["gate_t"].format(g=g), t["gate_b"].format(n=n, name=stage, g=g) + t["gate_how"]
+        return name + t["sep"] + t["gate_t0"], t["gate_b0"].format(n=n, name=stage) + how
+    return name + t["sep"] + t["gate_t"].format(g=g), t["gate_b"].format(n=n, name=stage, g=g) + how
+
+
+def _lead_how() -> dict:
+    """Where the user answers a gate and how /next is typed there: the lead in team.json runs in Claude Code,
+    Codex CLI or Antigravity CLI, and Codex calls the command as a skill, $next."""
+    lead, via = "claude", "Claude Code"
+    try:
+        tc = _tool("team_config")
+        lead = tc.load().get("lead") or "claude"
+        via = tc.LEADS[lead]["via"]
+    except Exception:  # an unreadable team.json or an unknown lead: the default, as everywhere else
+        lead, via = "claude", "Claude Code"
+    return {"via": via, "cmd": ("$" if lead == "codex" else "/") + "next"}
 
 
 def _plan(st: dict, cfg: dict, now: float, ready: bool, event: str, session: str, kind: str, error: str,
@@ -1270,7 +1298,10 @@ def main(argv: list[str] | None = None) -> int:
         lines += [f"{t['desktop'] if name == 'desktop' else name}{t['sep']}{c['why']}" for name, c in r["channels"].items()]
         if r["phone"] in ("held", "capped"):
             lines.append(t[r["phone"]])
-    show(results, "\n".join([t["n_sent"].format(n=len(results))] + lines) if results else t["nothing"])
+    # only what reached the computer or a phone counts: a message held for quiet hours or over the daily limit did not go out
+    went = sum(1 for r in results if any(c.get("ok") for c in r["channels"].values()))
+    head = t["n_sent"].format(n=went) if went else t["none_sent"]
+    show(results, "\n".join([head] + lines) if results else t["nothing"])
     if args.cmd == "check" and args.wait:  # in the background: say what went out first, then stay for what is due
         try:
             sys.stdout.flush()

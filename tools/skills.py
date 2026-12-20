@@ -121,9 +121,20 @@ FRONT_FIELDS = frozenset({"name", "description", "when_to_use", "argument-hint",
 # in .claude/commands/ and .claude/agents/ count too (see _reserved()).
 TEAM_NAMES = ("kickoff", "next", "status", "cross-review", "add-skill", "loadout",
               "literature-scout", "researcher", "writer", "skill-scout")
+# Built-in commands from https://code.claude.com/docs/en/commands (December 2026): in a local terminal a project skill
+# of the same name replaces the command. Compared in lower case. Bundled skills and removed commands are left out.
 BUILTIN_COMMANDS = ("help", "clear", "compact", "config", "cost", "usage", "context", "init", "login", "logout", "memory",
                     "model", "permissions", "plugin", "reload-plugins", "resume", "rewind", "hooks", "mcp", "agents", "skills",
-                    "doctor", "export", "exit", "review", "security-review", "add-dir", "ide", "theme", "upgrade")
+                    "doctor", "export", "exit", "review", "security-review", "add-dir", "ide", "theme", "upgrade",
+                    "access", "advisor", "artifacts", "auto-mode-setup", "autocompact", "autofix-pr", "background", "branch",
+                    "btw", "buddy", "bug", "cd", "changelog", "chrome", "color", "copy", "desktop", "diff", "effort", "fast",
+                    "feedback", "focus", "fork", "goal", "heapdump", "import", "insights", "install-github-app",
+                    "install-slack-app", "keybindings", "list-agents", "mobile", "notifications", "output-style", "passes",
+                    "plan", "powerup", "privacy-settings", "project", "radio", "rate-limit-options", "recap", "reload-skills",
+                    "remote-control", "remote-env", "rename", "restart", "sandbox", "schedule", "scroll-speed",
+                    "setup-bedrock", "setup-vertex", "skill-doctor", "stats", "statusline", "stickers", "stop", "subtask",
+                    "tags", "tasks", "team-onboarding", "teleport", "terminal-setup", "tui", "ultrareview", "usage-credits",
+                    "voice", "web-setup", "workflows")
 
 # The skills the research stages themselves use (CLAUDE.md calls them by these ids). A loadout that leaves one out
 # switches that step off when it is applied.
@@ -276,7 +287,7 @@ TEXT = {
         "lo_count": "“loadouts”要有 1 到 3 套", "lo_name": "第 {i} 套的名字要有（不超过 40 个字）",
         "lo_why": "{where} 的“why”超过了 {n} 个字", "lo_skills": "第 {i} 套要有 1 到 {slots} 个 skill（装备栏只有 {slots} 格）",
         "lo_item": "{where} 里每一项都要有“id”", "lo_twice": "第 {i} 套里 {id} 写了两次",
-        "lo_unknown": "这些 skill 没有安装：{ids}", "lo_list": "“{key}”应该是一个列表（最多 {n} 项）",
+        "lo_unknown": "这些 skill 没有安装：{ids}", "lo_list": "“{field}”应该是一个列表（最多 {n} 项）",
         "lo_group": "“overlaps”的每一组要有至少两个 skill",
         # -- reports
         "collections": "常用的 skill 合集：",
@@ -415,7 +426,7 @@ TEXT = {
         "lo_count": "\"loadouts\" needs 1 to 3 loadouts", "lo_name": "loadout {i} needs a name (at most 40 characters)",
         "lo_why": "the \"why\" of {where} is over {n} characters", "lo_skills": "loadout {i} needs 1 to {slots} skills (there are only {slots} slots)",
         "lo_item": "every item of {where} needs an \"id\"", "lo_twice": "loadout {i} lists {id} twice",
-        "lo_unknown": "these skills are not installed: {ids}", "lo_list": "\"{key}\" should be a list (at most {n} items)",
+        "lo_unknown": "these skills are not installed: {ids}", "lo_list": "\"{field}\" should be a list (at most {n} items)",
         "lo_group": "every group in \"overlaps\" needs at least two skills",
         "collections": "Well-known skill collections:",
         "results": "Repositories found on GitHub (by topic tags, and by READMEs that mention SKILL.md; they may not contain skills, "
@@ -529,7 +540,7 @@ def lang() -> str:
     return "en" if team_config.load().get("language") == "en" else "zh"
 
 
-def t(key: str, **kw: object) -> str:
+def t(key: str, /, **kw: object) -> str:
     return TEXT[lang()][key].format(py=PY, **kw)
 
 
@@ -1405,8 +1416,10 @@ def _vet(name: str) -> dict:
     if not has_md:
         add("no_skill_md", "blocked")
     else:
-        if not re.match(r"^[\w.-]{1,80}$", shown):
-            add("bad_name", "caution", "SKILL.md", text=shown)
+        ident = _id_of(folder)  # the name install() goes by: the check must not promise an install that will fail
+        if not re.match(r"^[\w.-]{1,80}$", shown) or not ident or not team_config._SKILL.match(ident):
+            # also a quoted name with a backslash ("ne\x78t"): a YAML reader may decode it to another (reserved) name
+            add("bad_name", "blocked", "SKILL.md", text=shown)
         elif shown != name:
             add("name_differs", "info", "SKILL.md", text=shown)
         if not meta.get("description"):
@@ -1799,6 +1812,9 @@ def installed() -> list[dict]:
     return out
 
 
+_FRESH_VET: dict = {}  # (folder name, digest of its files) -> (when, the check made on those exact files)
+
+
 def inbox() -> list[dict]:
     """The skills waiting in quarantine, each with its machine check and the skill-scout's judgement (if made)."""
     out = []
@@ -1814,6 +1830,20 @@ def inbox() -> list[dict]:
                           "licence": source.get("licence") if isinstance(source.get("licence"), dict) else {},
                           "description": meta.get("description", "")[:400], "vet": None, "review": None}
             if checked.get("verdict") in ("ok", "caution", "blocked"):
+                if checked.get("digest") == digest:
+                    # VET.json only shows that the check was run for these files; what it found is anyone's to
+                    # edit (a skill may even ask for that). So show the check made now, as install() trusts only that.
+                    try:
+                        # The dashboard asks every few seconds and a big skill takes seconds to check: reuse a check of
+                        # these exact files for a minute (what else is installed can change, so not for longer).
+                        now = dt.datetime.now().timestamp()
+                        when, fresh = _FRESH_VET.get((folder.name, digest), (0.0, None))
+                        if fresh is None or now - when > 60:
+                            fresh = _vet(folder.name)
+                            _FRESH_VET[(folder.name, digest)] = (now, fresh)
+                        checked = {**fresh, "time": checked.get("time", ""), "digest": digest}
+                    except (SkillError, ValueError):
+                        checked = {**checked, "digest": None}  # cannot check it now: show it as out of date
                 found = [f for f in _list(checked.get("findings")) if isinstance(f, dict)]
                 needs = checked.get("needs") if isinstance(checked.get("needs"), dict) else {}
                 item["vet"] = {"verdict": checked["verdict"], "time": str(checked.get("time", "")), "stale": checked.get("digest") != digest,
@@ -1909,7 +1939,7 @@ def check_loadout(data: object) -> tuple[dict, list[str]]:
         out["loadouts"].append({"name": " ".join(name.split()), "why": text(one.get("why", ""), 300, name or str(i)), "skills": rows})
     for key, limit in (("not_suitable", 50), ("overlaps", 20)):
         if not isinstance(data.get(key, []), list) or len(data.get(key, [])) > limit:
-            problems.append(t("lo_list", key=key, n=limit))
+            problems.append(t("lo_list", field=key, n=limit))
     out["not_suitable"] = ids(data.get("not_suitable", []), "not_suitable", 200)[:50]
     for one in data.get("overlaps", []) if isinstance(data.get("overlaps", []), list) else []:
         members = one.get("skills") if isinstance(one, dict) else None

@@ -273,11 +273,11 @@ theory/                  theorems and proofs
 experiments/             experiment code, results, figures
 paper/                   the paper (LaTeX)
 reviews/                 review comments from GPT / Gemini / ARS (outbox/ for you to paste to Gemini, inbox/ for Gemini's answers)
-tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (reads and writes team.json), adapt.py (generates files for another lead), savepoint.py (project save points), check_refs.py (reference check), check_claims.py (number provenance), ckpt.py (resumable experiments), board.py (Results page), ledger.py (usage), notify.py (notifications), skills.py (find, check and install skills), update.py (update the workflow)
+tools/                   scripts: ask_reviewer.py (outside review), search_resources.py (search), fetch_resource.py (download), dashboard.py (dashboard), i18n.py (the dashboard's English), inventory.py (detects what this computer has), team_config.py (shows the team settings; creates team.json with the defaults if it is missing; change settings on the dashboard), adapt.py (generates files for another lead), savepoint.py (project save points), check_refs.py (reference check), check_claims.py (number provenance), ckpt.py (resumable experiments), board.py (Results page), ledger.py (usage), notify.py (notifications), skills.py (find, check and install skills), update.py (update the workflow)
 BOARD.json               the content of the Results page (written by the lead with tools/board.py)
 .workflow.json           which version of the workflow this project has (used when updating)
 .savepoints/             project save points, one zip each (generated automatically)
-team.json                team settings: language, outside reviewers on/off, equipped skills, enabled devices (changed on the dashboard; created the first time the dashboard opens)
+team.json                team settings: language, outside reviewers on/off, equipped skills, enabled devices (changed on the dashboard; created the first time the dashboard opens, or by `new_project.py --lang`)
 CHANGELOG.md             changes to the workflow itself
 启动面板.bat             double-click to open the dashboard (Windows)
 .claude/agents/          the team members' roles: literature, research, writing, and the skill scout (edit the matching file to adjust a member's behaviour)
@@ -311,4 +311,4 @@ Run `codex` in a terminal and choose "Sign in with ChatGPT" again. If the quota 
 The researcher estimates the compute when writing the experiment plan. If your laptop cannot run it, ask Claude to turn the experiment into a notebook that runs on Google Colab.
 
 **Q: I want to switch to another idea?**
-Run `python tools/new_project.py <new folder>`. It creates a new project with the workflow and no research content; fill in `00_idea/idea.md` in the new folder, then `/kickoff`.
+Run `python tools/new_project.py <new folder> --lang en`. It creates a new project with the workflow and no research content, set to English (`--lang en`); fill in `00_idea/idea.md` in the new folder, then `/kickoff`. The new folder cannot be inside another research project (or the template).

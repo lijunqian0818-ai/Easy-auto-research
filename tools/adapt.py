@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -86,6 +87,34 @@ def project_hook() -> str:
     a plugin's copy (tools/update.py does that), the hooks would record into the plugin's folder, and
     stop working once Claude Code removes that version of the plugin."""
     return (ROOT / "tools" / "dashboard_hook.py").as_posix()
+
+
+HOOK_FILES = (".codex/hooks.json", ".agents/hooks.json")
+
+
+def hooks_stale() -> bool:
+    """True when a generated hook file runs the activity recorder of another folder. The path in it is
+    absolute, so after the project was copied or moved its activity would go into the old folder (or
+    nowhere); apply() writes the files again with this folder's path. Never raises."""
+    def commands(value: object) -> list[str]:
+        if isinstance(value, dict):
+            return [c for k, v in value.items() for c in ([v] if k == "command" and isinstance(v, str) else commands(v))]
+        return [c for v in value for c in commands(v)] if isinstance(value, list) else []
+
+    def same(a: str) -> bool:
+        return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(project_hook()))
+
+    for rel in HOOK_FILES:
+        path = ROOT / rel
+        try:
+            if not path.is_file() or not is_ours(path):
+                continue
+            found = [p for c in commands(json.loads(read(path))) for p in re.findall(r'"([^"]*dashboard_hook\.py)"', c)]
+            if any(not same(p) for p in found):
+                return True
+        except (OSError, ValueError, RecursionError):
+            return True  # ours, but damaged: writing it again repairs it
+    return False
 
 
 # ---------------------------------------------------------------- Codex
@@ -405,14 +434,34 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="only say what would change")
     args = ap.parse_args()
     r = apply(args.lead, args.dry_run)
-    verb = "会" if args.dry_run else "已"
-    print(f"组长：{r['lead']}")
-    for key, label in (("written", f"{verb}写入"), ("removed", f"{verb}删除"), ("unchanged", "没有变化"), ("skipped", "跳过（不是生成的文件）")):
+    english = team_config.load().get("language") == "en"
+    t = LABELS["en" if english else "zh"]
+    print(t["lead"].format(lead=r["lead"]))
+    for key in ("written", "removed", "unchanged", "skipped"):
+        label = t[key][args.dry_run] if isinstance(t[key], tuple) else t[key]
         for rel in r[key]:
             print(f"  {label}  {rel}")
     for note in r["notes"]:
-        print(f"注意：{note}")
+        print(t["note"].format(note=english_note(note) if english else note))
     return 0
+
+
+# what main() prints, in the language of team.json; (done, dry run) where the two differ
+LABELS = {
+    "zh": {"lead": "组长：{lead}", "written": ("已写入", "会写入"), "removed": ("已删除", "会删除"),
+           "unchanged": "没有变化", "skipped": "跳过（不是生成的文件）", "note": "注意：{note}"},
+    "en": {"lead": "Lead: {lead}", "written": ("written", "will write"), "removed": ("removed", "will remove"),
+           "unchanged": "unchanged", "skipped": "skipped (not a generated file)", "note": "Note: {note}"},
+}
+
+
+def english_note(note: str) -> str:
+    """A note in English. The dashboard shows the same notes, so its table (tools/i18n.py) has the wording."""
+    try:
+        import i18n
+        return i18n.text(note)
+    except Exception:  # without the table the note is still there, in Chinese
+        return note
 
 
 if __name__ == "__main__":

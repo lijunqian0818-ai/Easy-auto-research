@@ -42,6 +42,18 @@ from typing import Iterator
 
 import team_config
 
+try:
+    from board import status_rows  # the stage table of STATUS.md, as tools/dashboard.py reads it
+except Exception:  # board.py missing or broken: the same reading, here (no pattern that can hang on an odd line)
+    def status_rows(text: str) -> list[tuple[int, str, str, str]]:
+        rows = []
+        for line in text.splitlines():
+            line = line.strip()
+            cells = [c.strip() for c in line[1:-1].split("|")] if len(line) > 1 and line[0] == line[-1] == "|" else []
+            if len(cells) == 3 and cells[1] and re.match(r"\d\s+\S", cells[0]):
+                rows.append((int(cells[0][0]), cells[0][1:].strip(), cells[1], cells[2]))
+        return rows
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -68,7 +80,6 @@ LOCK_WAIT_S = 15.0     # how long a scan waits for one that another process is r
 FRESH_S = 300          # `show` counts again first when the last count is older than this, or there is none
 _LOCK_BYTE = 2**40     # the byte of requests.jsonl that a scan locks: far past the end, so reading and appending are never in its way
 _ID = re.compile(r"[\w.-]{1,80}")
-_ROW = re.compile(r"^\|\s*(\d)\s+([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$", re.M)  # as tools/dashboard.py reads STATUS.md
 _ISO = re.compile(r"(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?")
 _LOCK = threading.RLock()  # the dashboard answers several requests at once
 _SEEN: dict = {}           # what mark_stage() last looked at: an unchanged STATUS.md then costs two stat calls
@@ -370,12 +381,12 @@ def current_stage() -> str | None:
         text = (ROOT / "STATUS.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
-    rows = list(_ROW.finditer(text))
+    rows = status_rows(text)
     if not rows:
         return None
     done = ""
-    for row in rows:
-        name, raw = f"{row.group(1)} {row.group(2).strip()}", row.group(3)
+    for n, stage, raw, _gate in rows:
+        name = f"{n} {stage}"
         if "✅" in raw or "完成" in raw:
             done = name
         elif any(mark in raw for mark in ("🚦", "等待", "待你", "返工", "↺", "🔄", "进行")):

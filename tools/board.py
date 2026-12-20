@@ -59,9 +59,9 @@ Rules
 
 A complete example, from the first idea to a dropped approach
     python tools/board.py headline "We test whether a penalty term makes training stable."
-    python tools/board.py story "Read what exists" "Write the method down" "Prove it converges" "Try it on real data" "Write the paper" --now 2 --approach 3=penalty
     python tools/board.py approach penalty "Quadratic penalty" --idea "Add a squared penalty for breaking the constraint."
-    python tools/board.py output rate-bound --stage 2 "Convergence bound" --summary "The error halves every 10 steps if the step size is small." --file theory/theorems.md --approach penalty
+    python tools/board.py story "Read what exists" "Write the method down" "Prove it converges" "Try it on real data" "Write the paper" --now 2 --approach 3=penalty
+    python tools/board.py output rate-bound --stage 2 "Convergence bound" --summary "The error halves every 10 steps if the step size is small." --file theory/theorems.md --allow-missing --approach penalty
     python tools/board.py risk tuning "The penalty weight may need tuning for every dataset." --level medium --plan "Try three weights in the first experiment."
     python tools/board.py verdict careful --why "The proof holds, but only for small step sizes." --feasibility medium --feasibility-why "One 8 GB GPU is enough for the small datasets, not for the large one." --stage 2
     python tools/board.py next "Run the first experiment." --needs-you "Approve the download list."
@@ -601,6 +601,22 @@ def _now() -> float:
     return round(time.time(), 3)
 
 
+def status_rows(text: str) -> list[tuple[int, str, str, str]]:
+    """The rows "| 2 name | state | gate |" of the stage table in STATUS.md, as (number, name, state, gate) with
+    the cells stripped. Taken apart by hand: a pattern with nested spaces and lazy parts needed minutes for one
+    long odd line, and the dashboard would hang on it. dashboard.py, ledger.py and notify.py read the table here too."""
+    rows = []
+    for line in text.splitlines():
+        line = line.strip()
+        if len(line) < 2 or line[0] != "|" or line[-1] != "|":
+            continue
+        cells = [cell.strip() for cell in line[1:-1].split("|")]
+        if len(cells) != 3 or not cells[1] or not re.match(r"\d\s+\S", cells[0]):
+            continue
+        rows.append((int(cells[0][0]), cells[0][1:].strip(), cells[1], cells[2]))
+    return rows
+
+
 def _status() -> dict:
     """What STATUS.md says: {"stage": the furthest stage that was started, "gate": the furthest
     stage whose gate was reached (None: no gate yet), "started": whether the project left stage 0}."""
@@ -610,14 +626,8 @@ def _status() -> dict:
     except OSError:
         text = ""
     stage, gate, started = 0, None, False
-    for line in text.splitlines():
-        # A table row "| 2 name | state | gate |", taken apart by hand: a pattern with nested spaces and
-        # lazy parts needed minutes for one long odd line, and the dashboard would hang on it.
-        line = line.strip()
-        cells = [cell.strip() for cell in line[1:-1].split("|")] if len(line) > 1 and line[0] == line[-1] == "|" else []
-        if len(cells) != 3 or not cells[1] or not re.match(r"\d\s+\S", cells[0]):
-            continue
-        n, state, has_gate = int(cells[0][0]), cells[1], bool(re.search(r"🚦|\d", cells[2]))
+    for n, _name, state, gate_cell in status_rows(text):
+        has_gate = bool(re.search(r"🚦|\d", gate_cell))
         done = "✅" in state or "完成" in state
         waiting = "🚦" in state or "等待" in state
         if not (done or waiting or "返工" in state or "↺" in state or "🔄" in state or "进行" in state):

@@ -11,6 +11,7 @@ installed for Claude Code (personal, project and plugin skills).
 
 It only looks. It changes nothing except its own cache, .dashboard/inventory.json.
 Login tokens and API keys are never read: only whether one exists.
+The summary is in the language set in team.json; --json is the same in both.
 """
 from __future__ import annotations
 
@@ -32,6 +33,16 @@ CACHE = ROOT / ".dashboard" / "inventory.json"
 CACHE_S = 10 * 60
 _lock = threading.Lock()
 _memory: dict | None = None
+
+# The summary's own words, in the language set in team.json. The collected data (and --json) stays as it is.
+TEXT = {
+    "zh": {"providers": "模型提供方", "devices": "设备（[启用] / [停用] 来自 team.json）",
+           "on": "启用", "off": "停用", "unavailable": "不可用", "note": "  注意：{note}",
+           "skills": "skill：已安装 {installed} 个，已装备 {equipped} 个"},
+    "en": {"providers": "Model providers", "devices": "Devices ([on] / [off] comes from team.json)",
+           "on": "on", "off": "off", "unavailable": "not available", "note": "  Note: {note}",
+           "skills": "Skills: {installed} installed, {equipped} equipped"},
+}
 
 
 def find(cmd: str) -> str | None:
@@ -330,15 +341,23 @@ def main() -> int:
         return 0
     import team_config
     cfg = team_config.load()
-    print("模型提供方")
+    language = "en" if cfg.get("language") == "en" else "zh"
+    t = TEXT[language]
+    if language == "en":
+        try:
+            import i18n  # the dashboard's English for the statuses, labels and notes collected above
+            inv = i18n.translate(inv)
+        except Exception:  # noqa: BLE001 - without it the summary is still useful, partly in Chinese
+            pass
+    print(t["providers"])
     for p in inv["providers"]:
         print(f"  {p['label']:<24}{p['status']}")
-    print("设备（[启用] / [停用] 来自 team.json）")
+    print(t["devices"])
     for d in inv["devices"]:
-        state = "启用" if team_config.device_enabled(cfg, d) else "停用" if d["available"] else "不可用"
-        print(f"  [{state}] {d['label']}: {d['detail']}" + (f"  注意：{d['note']}" if d["note"] else ""))
+        state = t["on"] if team_config.device_enabled(cfg, d) else t["off"] if d["available"] else t["unavailable"]
+        print(f"  [{state}] {d['label']}: {d['detail']}" + (t["note"].format(note=d["note"]) if d["note"] else ""))
     equipped = cfg["skills"]["equipped"]
-    print(f"skill：已安装 {len(inv['skills'])} 个，已装备 {len(equipped)} 个")
+    print(t["skills"].format(installed=len(inv["skills"]), equipped=len(equipped)))
     for s in equipped:
         print(f"  {s}")
     return 0

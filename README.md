@@ -40,7 +40,7 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 /easy-research:new
 ```
 
-最后一条会帮你建一个研究项目文件夹，并告诉你接下来怎么做：用 Claude Code 打开那个文件夹，写下想法，输入 `/kickoff`。打开面板时，它第一次跟随浏览器的语言；显示的不是中文时，点右上角的 **中文**，组长也会改用中文和你交流。
+最后一条会帮你建一个研究项目文件夹，并告诉你接下来怎么做：用 Claude Code 打开那个文件夹，写下想法，输入 `/kickoff`。新项目的语言按你和它说话的语言设好（中文或英文）；想换时，打开面板点右上角的 **中文** / **English**，组长也会改用这种语言和你交流。
 
 遇到问题时：
 
@@ -52,16 +52,18 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 
 **也可以直接下载：**
 
-1. 下载或克隆这个仓库，用 Claude Code 打开这个文件夹。
-2. 在 `00_idea/idea.md` 里写下你的想法。
-3. 在 Claude 里输入 `/kickoff`。
-4. 想看面板：运行 `python tools/dashboard.py --open`（Windows 可以双击 `启动面板.bat`，macOS / Linux 可以运行 `./start_dashboard.sh`）。面板"总览"页最上面的"开始之前"会告诉你还缺什么。
+1. 下载：在这个仓库的 GitHub 页面点绿色的 **Code** → **Download ZIP**，把它解压（会用 git 的话也可以 `git clone`）。解压出来的文件夹是模板，是公开的，不要在里面做研究。
+2. 在这个文件夹里打开终端（Windows：在文件资源管理器里打开这个文件夹，在空白处右键 → **在终端中打开**，Windows 10 是按住 Shift 再右键 → **在此处打开 PowerShell 窗口**。解压后如果里面还套着一层同名文件夹，要进到能看见 `tools` 文件夹的那一层；macOS / Linux：打开终端，用 `cd` 进入这个文件夹），运行：
+   ```
+   python tools/new_project.py ../my-research
+   ```
+   它会在模板文件夹**旁边**（`../` 的意思是"上一层"，也就是和模板文件夹并排）新建你自己的研究项目文件夹 `my-research`。没发表的想法只放在这里。
+3. 用 Claude Code 打开新建的 `my-research` 文件夹。
+4. 想看面板：在 `my-research` 里双击 `启动面板.bat`（Windows），或在那里的终端运行 `./start_dashboard.sh`（macOS / Linux）或 `python tools/dashboard.py --open`。点右上角的 **中文** / **English** 可以换语言，组长也会改用这种语言和你交流。
+5. 在 `00_idea/idea.md` 里写下你的想法（也可以写在面板"总览"页的"我的想法"里并保存）。
+6. 在 Claude 里输入 `/kickoff`。
 
-这个仓库本身是模板。做自己的研究时，建议先建一个单独的项目文件夹，不要把没发表的想法放进公开仓库：
-
-```
-python tools/new_project.py ../my-research
-```
+面板"总览"页最上面的"开始之前"会告诉你还缺什么。
 
 详细说明见 [使用说明.md](使用说明.md)，团队规则和完整流程见 [CLAUDE.md](CLAUDE.md)。
 
@@ -73,7 +75,7 @@ python tools/new_project.py ../my-research
 | `.claude/` | 队员的角色设定、快捷命令、面板的记录钩子 |
 | `tools/` | 面板（`i18n.py` 是英文翻译表）、外部审稿、搜索、下载、本机探测、换组长的生成器、新建项目 |
 | `tests/` | 这个模板自己的自动化测试：`python -m unittest discover -s tests`（新建的研究项目里没有它） |
-| `team.json` | 团队配置，第一次打开面板时自动创建，由面板写入（不进仓库） |
+| `team.json` | 团队配置，第一次打开面板时（或用 `new_project.py --lang` 新建项目时）自动创建，由面板写入（不进仓库） |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | 研究各阶段的产出 |
 
 ## 必须知道的事

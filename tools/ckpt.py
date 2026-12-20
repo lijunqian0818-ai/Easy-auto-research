@@ -16,6 +16,9 @@ Set the environment variable CKPT_ROOT to keep results under another project fol
 While a process works on a unit it holds a lock on the file .lock in the unit's folder. The
 operating system drops the lock when the process ends, however it ends, so a second copy of
 the same command gets ckpt.Busy for that unit instead of writing over a run that is alive.
+
+Messages are in the language set in the project's team.json ("language": "en" or "zh"; Chinese
+when unset). lang() tells which, for experiment code that prints its own.
 """
 from __future__ import annotations
 
@@ -89,7 +92,132 @@ run.metrics() 会去掉重复的那部分。它靠 step 判断，所以 run.log 
 同一个单元同时只能由一个进程跑：第二个进程会得到 ckpt.Busy（模板里的做法是跳过它，去跑下一个单元）。
 配置里的值要能写成固定的文字（数字、字符串、列表等）；函数或对象请改传它的名字字符串。
 
+只用于测试的参数（如 --crash-at）不该出现在“继续”的命令里：传 drop_flags={"--crash-at": 1, "--slow": 0}
+（参数名 -> 它后面跟几个值），记下的命令就不带它们。
+
 完整示例：experiments/src/_template/run.py    查看进度：python tools/savepoint.py runs"""
+
+USAGE_EN = """ckpt.py: experiments that can always be continued. Run the same command again: finished units are
+skipped, an unfinished one goes on from its newest complete checkpoint.
+
+    import ckpt
+    for run in ckpt.sweep("my_exp", {"lr": [0.1, 0.01]}, seeds=[0, 1, 2], total=1000):
+        with run:                                   # an error marks the unit failed; after Ctrl+C it can go on
+            ckpt.seed_everything(run.config["seed"])
+            x, loss, start = init(), None, 0
+            state = run.resume()                    # None when there is no checkpoint yet
+            if state:                               # what finish needs (here: loss) also comes from the checkpoint
+                x, loss, start = state["x"], state["loss"], state["step"]
+                ckpt.set_rng_state(state["rng"])
+            for step in range(start + 1, 1001):
+                x, loss = update(x, run.config["lr"])
+                run.log(step=step, loss=loss)       # appended to metrics.jsonl; give every row step=
+                # call it at every step: the function runs only when a checkpoint is really written (by default every 10 minutes)
+                run.maybe_save(step, lambda: {"x": x, "loss": loss, "rng": ckpt.rng_state()})
+            run.finish({"loss": loss})              # writes result.json and marks the unit done
+
+Put everything needed to go on, and everything finish needs, into the checkpoint: the process may stop
+just after the last checkpoint and before finish. Then the loop does not run even once, and a variable
+that is only set inside it does not exist. Whatever is not saved starts from scratch, and the result changes.
+
+Arrays: numpy arrays and torch tensors in the state are stored as plain numbers and lists and come back as
+lists (float64 values); turn them back yourself:
+    x = np.asarray(state["x"], dtype=np.float32)        # or torch.tensor(state["x"], dtype=torch.float32)
+Arrays and model weights are better written as files with write_files (keeps the dtype, and is much faster):
+    run.maybe_save(step, lambda: {"rng": ckpt.rng_state()}, write_files=lambda d: np.save(d / "x.npy", x))
+    x = np.load(run.checkpoint_dir(state["step"]) / "x.npy")                   # when resuming; with torch: torch.save(...) / torch.load(...)
+
+Read results with run.metrics(), not metrics.jsonl itself: rows an interrupted attempt logged after its
+checkpoint are still in the file and are logged again when the run goes on; run.metrics() drops them.
+It goes by step, so always give run.log a step= (rows without one are all kept as they are).
+
+Only one process at a time can run a unit: a second one gets ckpt.Busy (the template skips that unit
+and takes the next). Config values must have a fixed written form (numbers, strings, lists, ...);
+pass the name of a function or object as a string instead of the thing itself.
+
+Arguments only for testing (such as --crash-at) should not be part of the command that continues a run:
+pass drop_flags={"--crash-at": 1, "--slow": 0} (argument -> how many values follow it) and the recorded
+command leaves them out.
+
+Full example: experiments/src/_template/run.py    Progress: python tools/savepoint.py runs"""
+
+# Every other message for the user, in the two languages team.json can choose (see lang()).
+TEXT = {
+    "zh": {
+        "not_json": "{kind} 类型的值不能存成 JSON（{obj}）；请先转成数字、字符串或列表，大的对象用 write_files 写成文件。",
+        "unstable": "配置项 {key!r} 的值（{kind} 类型：{text}）没有固定的文字形式，每次运行写出来都不一样，"
+                    "单元就对不上号、没法接着跑。请改成传一个名字字符串（比如 \"adam\"），在实验代码里再按名字取用对应的函数或对象。",
+        "bad_name": "实验名或单元名不能当文件夹名用：{name!r}"
+                    "（不能含 \\ / : * ? \" < > |，不能以空格或点开头结尾，也不能是 con、nul 这类 Windows 保留名）",
+        "unreadable": "{dir} 里的 state.json 读不出来，无法确认配置是否一致；请换一个新的单元名或实验名，或者删除这个单元文件夹后重跑。",
+        "config_changed": "{dir} 里已有用另一套配置跑出的结果，这次的配置变了；请换一个新的单元名或实验名，或者删除这个单元文件夹后重跑。",
+        "too_long": "{dir} 里写不了存档（{e}）。多半是路径太长：Windows 默认整条路径最多约 260 个字符。"
+                    "请把项目文件夹放到更短的路径下，或用更短的实验名。",
+        "busy": "{name} 正由另一个还在运行的进程{pid}处理，这里不动它；等它结束或先停掉它，再运行同一条命令。",
+        "pid": "（进程号 {pid}）",
+        "warning": "[ckpt] 警告：{text}",
+        "state_not_written": "进度文件 state.json 没有写成（{e}），实验继续运行。",
+        "metrics_gap": "{name} 从第 {step} 步的存档继续，但 metrics.jsonl 只记到第 {last} 步，中间这些步的记录缺失"
+                       "（被“还原”退回去了，或者当时没有记录）；需要完整曲线时，请换一个新的单元名或实验名重跑这个单元。",
+        "negative_step": "步数不能是负数：{step}",
+        "low_disk": "磁盘只剩 {mb:.0f} MB，存档可能写不下；请清理磁盘。",
+        "save_failed": "第 {step} 步的存档没有写成（{e}）；上一个完整存档还在，实验继续运行。",
+        "save_long_path": "路径太长可能是原因（Windows 默认最多约 260 个字符）：把项目放到更短的路径下，或用更短的实验名。",
+    },
+    "en": {
+        "not_json": "A value of type {kind} cannot be stored as JSON ({obj}); turn it into numbers, strings or lists first, "
+                    "and write large objects as files with write_files.",
+        "unstable": "The value of config item {key!r} ({kind}: {text}) has no fixed written form: it is written differently "
+                    "in every run, so the unit cannot be matched and continued. Pass a name string instead (such as \"adam\") "
+                    "and look up the function or object by that name in the experiment code.",
+        "bad_name": "This experiment or unit name cannot be a folder name: {name!r} (no \\ / : * ? \" < > |, no space or dot "
+                    "at the start or end, and not a reserved Windows name such as con or nul)",
+        "unreadable": "state.json in {dir} cannot be read, so there is no telling whether the config is the same; use a new "
+                      "unit or experiment name, or delete this unit's folder and run again.",
+        "config_changed": "{dir} already holds results made with another config, and the config has changed; use a new "
+                          "unit or experiment name, or delete this unit's folder and run again.",
+        "too_long": "Checkpoints cannot be written in {dir} ({e}). Most likely the path is too long: Windows allows about "
+                    "260 characters for a whole path by default. Move the project folder to a shorter path, or use a shorter experiment name.",
+        "busy": "{name} is being run by another process that is still alive{pid}, so it is left alone here; wait for that "
+                "process to end, or stop it, then run the same command again.",
+        "pid": " (process {pid})",
+        "warning": "[ckpt] Warning: {text}",
+        "state_not_written": "the progress file state.json could not be written ({e}); the experiment goes on.",
+        "metrics_gap": "{name} goes on from the checkpoint at step {step}, but metrics.jsonl only reaches step {last}; the "
+                       "rows in between are missing (a restore took them back, or they were never logged). For a complete "
+                       "curve, run this unit again under a new unit or experiment name.",
+        "negative_step": "The step cannot be negative: {step}",
+        "low_disk": "Only {mb:.0f} MB of disk space is left, so the checkpoint may not fit; please free some space.",
+        "save_failed": "the checkpoint for step {step} was not written ({e}); the previous complete checkpoint is still "
+                       "there and the experiment goes on.",
+        "save_long_path": " The path may be too long (Windows allows about 260 characters by default): move the project to a "
+                          "shorter path, or use a shorter experiment name.",
+    },
+}
+
+
+def lang() -> str:
+    """The language of the messages: "language" in the project's team.json, Chinese unless it says "en".
+    Experiment code that prints its own messages can ask this too (the template does)."""
+    try:
+        data = json.loads((ROOT / "team.json").read_text(encoding="utf-8"))
+        try:
+            import team_config  # the same check as every other tool; ckpt.py copied somewhere alone still works
+            data = team_config.clean(data)[0]
+        except ImportError:
+            pass
+        return "en" if isinstance(data, dict) and data.get("language") == "en" else "zh"
+    except Exception:  # no team.json, or one that cannot be read
+        return "zh"
+
+
+def _say(message: str, /, **kw) -> str:
+    """One message in the project's language; positional-only, so a placeholder may be called "key"."""
+    return TEXT[lang()][message].format(**kw)
+
+
+def _warn(text: str) -> None:
+    print(_say("warning", text=text), file=sys.stderr)
 
 
 def _retry(fn: Callable, *args):
@@ -128,8 +256,7 @@ def _plain(obj):
             return getattr(obj, method)()
     if isinstance(obj, os.PathLike):
         return os.fspath(obj)
-    raise TypeError(f"{type(obj).__name__} 类型的值不能存成 JSON（{obj!r:.80}）；"
-                    "请先转成数字、字符串或列表，大的对象用 write_files 写成文件。")
+    raise TypeError(_say("not_json", kind=type(obj).__name__, obj=f"{obj!r:.80}"))
 
 
 def atomic_json(path, obj) -> None:
@@ -156,8 +283,7 @@ def _canon(value, key):
     kind, text = type(value), str(value)
     if (isinstance(value, (types.FunctionType, types.BuiltinFunctionType, types.MethodType))
             or (kind.__repr__ is object.__repr__ and kind.__str__ is object.__str__) or _ADDRESS.search(text)):
-        raise Refused(f"配置项 {key!r} 的值（{kind.__name__} 类型：{text:.60}）没有固定的文字形式，每次运行写出来都不一样，"
-                      "单元就对不上号、没法接着跑。请改成传一个名字字符串（比如 \"adam\"），在实验代码里再按名字取用对应的函数或对象。")
+        raise Refused(_say("unstable", key=key, kind=kind.__name__, text=f"{text:.60}"))
     return text
 
 
@@ -222,9 +348,30 @@ def set_rng_state(state: dict) -> None:
         torch.set_rng_state(torch.tensor(list(base64.b64decode(state["torch"])), dtype=torch.uint8))
 
 
-def _argv() -> list[str]:
+def _without(args: list[str], drop_flags: dict[str, int]) -> list[str]:
+    """The arguments without the flags named in drop_flags (flag -> how many values follow it),
+    written either as "--flag value" or as "--flag=value"."""
+    out, i = [], 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":  # everything after it is a plain argument, never a flag
+            out.extend(args[i:])
+            break
+        if arg in drop_flags:
+            i += 1 + max(0, int(drop_flags[arg]))
+            continue
+        if arg.split("=", 1)[0] in drop_flags and "=" in arg:
+            i += 1
+            continue
+        out.append(arg)
+        i += 1
+    return out
+
+
+def _argv(drop_flags: dict[str, int] | None = None) -> list[str]:
     """How to start this process again from the project folder, interpreter first. Paths inside the
-    project are relative with forward slashes: PowerShell, cmd and Git Bash all take those."""
+    project are relative with forward slashes: PowerShell, cmd and Git Bash all take those.
+    drop_flags: arguments to leave out (flag -> how many values follow it), e.g. a test-only --crash-at."""
     def inside(arg: str) -> str | None:
         try:  # abspath, not resolve: a virtual environment's python is a link that must be kept
             return Path(os.path.abspath(arg)).relative_to(ROOT).as_posix() if os.path.exists(arg) else None
@@ -245,7 +392,8 @@ def _argv() -> list[str]:
                     pass
         interpreter = _INTERPRETERS[exe]
     script = [inside(sys.argv[0]) or sys.argv[0]] if sys.argv else []
-    return [interpreter, *script, *sys.argv[1:]]
+    rest = sys.argv[1:]
+    return [interpreter, *script, *(_without(rest, drop_flags) if drop_flags else rest)]
 
 
 def _quote(args: list[str]) -> str:
@@ -440,13 +588,15 @@ class Run:
     """One unit of an experiment: its folder, its checkpoints, its metrics and its result."""
 
     def __init__(self, exp: str, unit: str, config: dict, total: int | None = None, every_minutes: float = 10,
-                 every_steps: int | None = None, keep: int = 2, device: str = ""):
+                 every_steps: int | None = None, keep: int = 2, device: str = "",
+                 drop_flags: dict[str, int] | None = None):
+        """drop_flags: command-line arguments that must not be part of the recorded command that
+        continues the unit (flag -> how many values follow it), e.g. {"--crash-at": 1, "--slow": 0}."""
         for name in (exp, unit):
             # Windows drops a final dot or space and keeps names like "con" for devices
             if (not isinstance(name, str) or not name or name in (".", "..") or _BAD_NAME.search(name)
                     or name != name.strip() or name.endswith(".") or _RESERVED.fullmatch(name)):
-                raise Refused(f"实验名或单元名不能当文件夹名用：{name!r}"
-                                 "（不能含 \\ / : * ? \" < > |，不能以空格或点开头结尾，也不能是 con、nul 这类 Windows 保留名）")
+                raise Refused(_say("bad_name", name=name))
         self.exp, self.unit, self.config, self.total = exp, unit, config, total
         self.every_minutes, self.every_steps, self.keep = every_minutes, every_steps, max(1, keep)
         self.dir: Path = ROOT / "experiments" / "results" / exp / unit
@@ -465,11 +615,9 @@ class Run:
                 old = json.loads((self.dir / "state.json").read_text(encoding="utf-8"))
                 old_hash = old["config_hash"]
             except (OSError, ValueError, KeyError, TypeError):
-                raise Refused(f"{self.dir} 里的 state.json 读不出来，无法确认配置是否一致；"
-                                 "请换一个新的单元名或实验名，或者删除这个单元文件夹后重跑。") from None
+                raise Refused(_say("unreadable", dir=self.dir)) from None
             if old_hash != self.hash:
-                raise Refused(f"{self.dir} 里已有用另一套配置跑出的结果，这次的配置变了；"
-                                 "请换一个新的单元名或实验名，或者删除这个单元文件夹后重跑。")
+                raise Refused(_say("config_changed", dir=self.dir))
             self.state.update(old)
             if not isinstance(self.state["resumed_at"], list):
                 self.state["resumed_at"] = []
@@ -479,7 +627,7 @@ class Run:
         if device or not isinstance(self.state["device"], str):
             self.state["device"] = str(device)  # not named this time: the device recorded earlier stays
         # Nothing is written here: looking at a unit (as sweep() does) must not change it.
-        argv = _argv()
+        argv = _argv(drop_flags)
         self.state.update(total=total, every_minutes=every_minutes, command=_quote(argv), argv=argv, pid=os.getpid())
         # Intervals are measured on the monotonic clock: the wall clock can be set back.
         self._written = float("-inf")
@@ -500,8 +648,7 @@ class Run:
                 probe.mkdir(parents=True, exist_ok=True)
                 atomic_write(probe / "state.json", b"")
             except OSError as e:
-                raise Refused(f"{self.dir} 里写不了存档（{e}）。多半是路径太长：Windows 默认整条路径最多约 260 个字符。"
-                              "请把项目文件夹放到更短的路径下，或用更短的实验名。") from None
+                raise Refused(_say("too_long", dir=self.dir, e=e)) from None
             finally:
                 shutil.rmtree(probe, ignore_errors=True)
         if not _lock(self.dir):
@@ -509,8 +656,7 @@ class Run:
                 pid = json.loads((self.dir / "state.json").read_text(encoding="utf-8")).get("pid")
             except (OSError, ValueError, AttributeError):
                 pid = None
-            raise Busy(f"{self.exp}/{self.unit} 正由另一个还在运行的进程" + (f"（进程号 {pid}）" if pid else "") +
-                       "处理，这里不动它；等它结束或先停掉它，再运行同一条命令。")
+            raise Busy(_say("busy", name=f"{self.exp}/{self.unit}", pid=_say("pid", pid=pid) if pid else ""))
         self._claimed = True
         if self._ticked is None:
             self._ticked = time.monotonic()  # from here on this process is running the unit
@@ -545,7 +691,7 @@ class Run:
                 atomic_json(self.dir / "state.json", self.state)
                 self._written = time.monotonic()
             except OSError as e:
-                print(f"[ckpt] 警告：进度文件 state.json 没有写成（{e}），实验继续运行。", file=sys.stderr)
+                _warn(_say("state_not_written", e=e))
 
     def is_done(self) -> bool:
         return self.state["status"] == "done" and (self.dir / "result.json").is_file()
@@ -610,9 +756,7 @@ class Run:
                 if isinstance(old, list) and len(old) == 2 and all(_is_step(v) for v in old):
                     gap = [min(old[0], gap[0]), max(old[1], gap[1])]  # an earlier gap is still in the file
                 self.state["metrics_gap"] = gap
-                print(f"[ckpt] 警告：{self.exp}/{self.unit} 从第 {step} 步的存档继续，但 metrics.jsonl 只记到第 {max(logged)} 步，"
-                      "中间这些步的记录缺失（被“还原”退回去了，或者当时没有记录）；需要完整曲线时，请换一个新的单元名或实验名重跑这个单元。",
-                      file=sys.stderr)
+                _warn(_say("metrics_gap", name=f"{self.exp}/{self.unit}", step=step, last=max(logged)))
             self._append({"_resumed": step})  # rows logged after this step by the earlier attempt no longer count
         self.state.pop("error", None)
         self._beat(True, status="running", step=max(step, 0),
@@ -635,7 +779,7 @@ class Run:
         self._claim()
         step = operator.index(step)  # numpy integers become int; 2.5 is refused
         if step < 0:
-            raise ValueError(f"步数不能是负数：{step}")
+            raise ValueError(_say("negative_step", step=step))
         if callable(state):
             state = state()  # only now: collecting the state (the random state above all) is not free
         folder, final = self.dir / "checkpoints", self.checkpoint_dir(step)
@@ -648,7 +792,7 @@ class Run:
             except OSError:  # some network drives cannot tell; that is no reason not to save
                 free = MIN_FREE_BYTES
             if free < MIN_FREE_BYTES:
-                warning = f"磁盘只剩 {free / 2**20:.0f} MB，存档可能写不下；请清理磁盘。"
+                warning = _say("low_disk", mb=free / 2**20)
             shutil.rmtree(tmp, ignore_errors=True)
             tmp.mkdir()
             atomic_json(tmp / "state.json", {**state, "step": step})
@@ -664,10 +808,10 @@ class Run:
         except OSError as e:
             shutil.rmtree(tmp, ignore_errors=True)
             self._put_back(old, final)
-            warning = f"第 {step} 步的存档没有写成（{e}）；上一个完整存档还在，实验继续运行。"
+            warning = _say("save_failed", step=step, e=e)
             if os.name == "nt" and len(str(tmp)) > 200:
-                warning += "路径太长可能是原因（Windows 默认最多约 260 个字符）：把项目放到更短的路径下，或用更短的实验名。"
-            print(f"[ckpt] 警告：{self.exp}/{self.unit} {warning}", file=sys.stderr)
+                warning += _say("save_long_path")
+            _warn(f"{self.exp}/{self.unit} {warning}")
             self._beat(True, step=step, warning=warning)
             self._last_save = time.monotonic()  # try again after the usual interval, not at every step
             return self._complete()[0][1] if self._complete() else final
@@ -676,7 +820,7 @@ class Run:
             self._put_back(old, final)
             raise
         if warning and warning != self.state.get("warning"):
-            print(f"[ckpt] 警告：{warning}", file=sys.stderr)
+            _warn(warning)
         self.state.pop("warning", None)
         self._beat(True, step=step, **({"warning": warning} if warning else {}))
         self._last_save, self._last_step = time.monotonic(), step
@@ -771,7 +915,8 @@ class Run:
 def sweep(exp: str, grid: dict[str, list], seeds: list[int], **run_kwargs) -> Iterator[Run]:
     """One Run per (grid point x seed) that is not finished yet, always in the same order.
     Pass config={...} for settings shared by every unit; they are part of each unit's config.
-    Pass device="local-gpu-0" (or any name) to record where the units run; it is not part of the config."""
+    Pass device="local-gpu-0" (or any name) to record where the units run; it is not part of the config.
+    Pass drop_flags={"--crash-at": 1} to keep test-only arguments out of the recorded command (see Run)."""
     shared = run_kwargs.pop("config", None) or {}
     for values in itertools.product(*grid.values()):
         for seed in seeds:
@@ -788,4 +933,4 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    print(USAGE)
+    print(USAGE_EN if lang() == "en" else USAGE)

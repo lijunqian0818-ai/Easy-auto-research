@@ -26,6 +26,7 @@ disable-model-invocation: true
    - 命令报了别的错：把它说的那句话告诉用户，然后停下。
 4. **用大白话讲给用户听：** 会新增几个文件、替换几个文件；哪些文件用户改过所以保留原样（新版本会放在旁边的 `<文件名>.new`）；研究内容不会动；动手之前会先自动存档，可以撤销。
    - 报告说“已经是最新的”：告诉用户不用更新，跳到第 7 步。
+   - 报告说给组长用的活动记录钩子还指向另一个文件夹：告诉用户这个项目被复制或移动过，面板因此看不到组长的活动；用户同意后照第 5 步加 `--yes` 运行，会重新生成这些文件。
    - 报告说这个项目是在有安装记录之前建的：问用户有没有自己改过规则或工具。没改过，可以在第 5 步的命令里再加 `--overwrite`，让这些文件直接换成新版本（旧版本都在存档里，`settings.json` 仍然不会被替换）；改过或拿不准，就不加。上次更新保留下来、旁边还有 `.new` 的文件，用户后来确定没改过的，同样可以加 `--overwrite`。
 5. **用户明确同意之后**，把第 3 步实际用的那条命令加上 `--yes` 再运行一次。用户没有说同意就不要运行。
 6. **汇报结果：** 存档编号、新增 / 替换 / 保留了哪些文件。然后：
@@ -58,6 +59,7 @@ The user wants the workflow in the open research project (rules, team members, t
    - The command reports another problem: tell the user the sentence it printed, and stop.
 4. **Explain it in plain words:** how many files will be added and replaced; which files the user changed and therefore keep as they are (the new version goes next to each as `<name>.new`); the research is not touched; a save point is made first, so the update can be undone.
    - The report says "already up to date": tell the user there is nothing to update, and go to step 7.
+   - The report says the lead's activity hooks still point at another folder: tell the user the project was copied or moved, so the dashboard does not see the lead's activity; once the user agrees, run step 5 with `--yes` and those files are generated again.
    - The report says the project was made before installations were recorded: ask whether the user ever changed the rules or the tools. If not, `--overwrite` may be added to the command in step 5 so those files are replaced by the new versions (the old ones are in the save point; `settings.json` is still never replaced). If they did, or are not sure, leave it out. Files that an earlier update kept (a `.new` copy is still next to them) can be taken the same way with `--overwrite`, once the user is sure they never changed them.
 5. **Only after the user clearly agrees**, run the command step 3 actually used again with `--yes` added. Without a yes from the user, do not run it.
 6. **Report the result:** the save point's id and which files were added, replaced and kept. Then:

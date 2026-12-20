@@ -1,6 +1,6 @@
 # 实验模板：随时能接着跑
 
-把这个文件夹复制成 `experiments/src/<你的实验名>/`，改 `run.py` 里的 `train()` 和 `main()` 里的参数网格。
+把这个文件夹复制成 `experiments/src/<你的实验名>/`，改 `run.py` 里的 `train()` 和 `main()` 里的参数网格。（English: [README.en.md](README.en.md)）
 只用 Python 标准库；numpy / torch 装了就会一起处理，没装也能跑。
 
 ## 每个调用做什么
@@ -49,7 +49,7 @@ python experiments/src/_template/run.py --exp demo                  # 从第 150
 python experiments/src/_template/run.py --exp demo                  # 再跑一次：没有要做的
 ```
 
-改了会影响结果的设置（如 `--steps`）会得到新的单元，不会和旧结果混在一起。
+改了会影响结果的设置（如 `--steps`）会得到新的单元，不会和旧结果混在一起。只用于测试的参数（`--crash-at`、`--slow`）由 `drop_flags` 排除，`savepoint.py runs` 给出的命令里不会有它们。
 如果提示"配置变了"，换一个实验名或单元名，或者删掉那个单元文件夹。
 
 同一条命令可以同时开几份（比如开两个终端）：每个单元同一时间只会由一个进程跑，别的进程碰到它会得到 `ckpt.Busy`，
