@@ -1,6 +1,6 @@
 # --- 不上传到 GitHub 的内容（太大，或者只属于这台电脑）---
 
-# Python 虚拟环境：新电脑上重新创建（见 新电脑安装说明.md）
+# Python 虚拟环境：新电脑上重新创建
 experiments/.venv/
 __pycache__/
 *.pyc
@@ -25,6 +25,9 @@ resources/hf/
 
 # 面板的活动记录（自动生成）
 .dashboard/
+
+# 团队配置：每台电脑、每个项目自己的选择；不存在时按默认值自动创建
+team.json
 
 # 为别的组长生成的文件（tools/adapt.py 生成，含本机路径；换组长时重新生成）
 AGENTS.md

@@ -38,7 +38,7 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 | `CLAUDE.md` | 团队规则和流程，唯一的源头 |
 | `.claude/` | 三个队员的角色设定、快捷命令、面板的记录钩子 |
 | `tools/` | 面板、外部审稿、搜索、下载、本机探测、换组长的生成器 |
-| `team.json` | 团队配置，由面板写入 |
+| `team.json` | 团队配置，第一次打开面板时自动创建，由面板写入（不进仓库） |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | 研究各阶段的产出 |
 
 ## 必须知道的事
