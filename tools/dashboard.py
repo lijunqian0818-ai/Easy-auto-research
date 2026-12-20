@@ -317,6 +317,59 @@ def build_state() -> dict:
     }
 
 
+def readiness() -> dict:
+    """What a newcomer still has to set up. state: ok / todo (needed) / optional (works without it)."""
+    inv, cfg = inventory.get(), team_config.load()
+    providers = {p["key"]: p for p in inv["providers"]}
+    lead = team_config.LEADS[cfg["lead"]]
+    events = read_events(400)
+    items = []
+
+    def add(key, label, state, detail, fix=""):
+        items.append({"key": key, "label": label, "state": state, "detail": detail, "fix": "" if state == "ok" else fix})
+
+    add("python", "Python", "ok" if sys.version_info >= (3, 10) else "todo",
+        f"{sys.version_info.major}.{sys.version_info.minor}", "需要 Python 3.10 或更新的版本。")
+
+    host = "claude" if cfg["lead"] == "claude" else cfg["lead"]
+    seen = any((e.get("host") or "claude") == host for e in events if e.get("event") in ("UserPromptSubmit", "PreToolUse", "Stop"))
+    p = providers.get(cfg["lead"], {})
+    if seen:
+        add("lead", f"组长：{lead['label']}", "ok", "已经连上面板（收到过它的活动记录）")
+    elif cfg["lead"] == "claude":
+        add("lead", "组长：Claude", "todo", "还没有收到过 Claude 的活动记录",
+            "安装 Claude Code（桌面版或命令行版），用它打开这个项目文件夹，然后说一句话试试。")
+    else:
+        add("lead", f"组长：{lead['label']}", "todo" if not p.get("ready") else "optional",
+            p.get("status", "未检测到") + ("；还没有收到过它的活动记录" if p.get("ready") else ""), lead["howto"])
+
+    usable = 0
+    for key in team_config.independent_reviewers(cfg):
+        r = team_config.REVIEWERS[key]
+        p = providers.get(r["cli"], {})
+        usable += bool(p.get("ready"))
+        add(f"reviewer-{key}", r["label"], "ok" if p.get("ready") else "optional", p.get("status", "未检测到"),
+            f"安装并登录 {r['via']} 后，它可以自动审稿。没有它时，审稿请求会写进 reviews/outbox/，由你手动粘贴到对应的应用。")
+    if usable == 0:
+        add("reviewers", "跨模型审查", "todo", "没有一位能自动调用的独立审稿人",
+            "至少装好并登录一位审稿人的命令行工具，或者接受每次手动粘贴审稿请求。")
+
+    if cfg["lead"] == "claude":
+        ars = [s for s in inv["skills"] if s["id"].startswith("academic-research-skills:")]
+        add("ars", "ARS 插件", "ok" if ars else "optional", f"已安装，{len(ars)} 个 skill" if ars else "没有安装",
+            "可选：在 Claude Code 里安装 academic-research-skills 插件后，文献综述、筛选、核查、模拟审稿这些步骤才会用上它；没有时组长会跳过并注明。")
+
+    gpus = [d for d in inv["devices"] if d["id"].startswith("local-gpu")]
+    note = next((d["note"] for d in gpus if d["note"]), "")
+    add("compute", "算力", "optional" if note or not gpus else "ok",
+        (gpus[0]["detail"] if gpus else "没有检测到 NVIDIA GPU，实验只能用 CPU 或云端"),
+        note or "可选：需要 GPU 的实验可以在“设备”页启用 Colab，由你上传 notebook 运行。")
+
+    add("idea", "研究想法", "todo" if idea_is_blank() else "ok", "00_idea/idea.md 还是空的" if idea_is_blank() else "已填写",
+        "在本页下方“我的想法”里写下想法并保存。")
+    return {"items": items, "ready": all(i["state"] != "todo" for i in items)}
+
+
 def config_payload() -> dict:
     cfg = team_config.load()
     return {"config": cfg, "mtime": team_config.mtime(), "slots": team_config.SLOTS,
@@ -367,6 +420,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(idea_payload())
         elif path == "/api/config":
             self.send_json(config_payload())
+        elif path == "/api/readiness":
+            self.send_json(readiness())
         elif path == "/api/inventory":
             self.send_json(inventory.get(refresh="refresh=1" in self.path))
         else:

@@ -115,6 +115,12 @@
   #conflict button { margin-left: 8px; }
   #offline { display: none; padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--text); margin-bottom: 14px; }
 
+  /* first-run checklist */
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 18px; }
+  .checks li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; padding: 4px 0; min-width: 0; }
+  .checks .fix { grid-column: 2; color: var(--text-2); font-size: 12.5px; }
+  .checks .what b { font-weight: 600; }
+
   /* pages */
   .tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
   .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; background: none;
@@ -242,6 +248,10 @@
   </div>
 
   <div id="page-overview">
+  <section id="ready" hidden>
+    <div class="secbar"><h2>开始之前</h2><span class="sub" id="readysum"></span></div>
+    <ul class="checks" id="readylist"></ul>
+  </section>
   <section id="todo" hidden>
     <h2>需要你处理</h2>
     <ul id="todolist"></ul>
@@ -474,6 +484,21 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
 
+// ---- first-run checklist ----
+const READY = { ok: ["ok", '<span class="ico">✓</span>', "好了"], todo: ["warn", '<span class="ico">!</span>', "要处理"],
+                optional: ["", '<span class="ico">○</span>', "可选"] };
+async function loadReady() {
+  try {
+    const r = await (await fetch("/api/readiness", { cache: "no-store" })).json();
+    const open = r.items.filter(i => i.state !== "ok");
+    $("ready").hidden = open.length === 0;
+    $("readysum").textContent = r.ready ? "必需的都好了，下面是可选项" : `还有 ${r.items.filter(i => i.state === "todo").length} 项要处理`;
+    $("readylist").innerHTML = r.items.map(i => `<li>${chip(READY[i.state] || READY.optional)}
+      <span class="what"><b>${esc(i.label)}</b> <span class="meta">${esc(i.detail)}</span></span>
+      ${i.fix ? `<span class="fix">${esc(i.fix)}</span>` : ""}</li>`).join("");
+  } catch (e) {}
+}
+
 // ---- pages ----
 const TABS = ["overview", "team", "gear", "devices"];
 function show(tab) {
@@ -703,8 +728,9 @@ for (const [zone, drop] of [["slotzone", equip], ["bagzone", unequip]]) {
 }
 
 show(location.hash.slice(1));
-loadConf(); loadInv(false);
+loadConf(); loadInv(false); loadReady();
 setInterval(loadConf, 5000);
+setInterval(loadReady, 15000);
 
 loadIdea().catch(() => ideaState("读不到 idea.md"));
 tick();

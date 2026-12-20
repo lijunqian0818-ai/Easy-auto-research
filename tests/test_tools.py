@@ -322,6 +322,25 @@ class Dashboard(Sandbox):
             (self.tmp / "STATUS.md").write_text(text.replace("| 1 文献与新颖性 | ⬜ 未开始 |", f"| 1 文献与新颖性 | {mark} |"), encoding="utf-8")
             self.assertEqual(dashboard.parse_status()["stages"][1]["state"], state, mark)
 
+    def test_readiness_for_a_newcomer_with_nothing_installed(self):
+        bare = {"ts": time.time(), "providers": [
+                    {"key": "claude", "found": False, "ready": False, "status": "x"},
+                    {"key": "codex", "found": False, "ready": False, "status": "未安装"},
+                    {"key": "agy", "found": False, "ready": False, "status": "未安装"}],
+                "devices": inventory.devices()[:1], "skills": []}
+        saved, dashboard.inventory.get = dashboard.inventory.get, lambda refresh=False: bare
+        self.addCleanup(setattr, dashboard.inventory, "get", saved)
+        r = dashboard.readiness()
+        state = {i["key"]: i["state"] for i in r["items"]}
+        self.assertFalse(r["ready"])
+        self.assertEqual((state["python"], state["lead"], state["reviewers"], state["ars"]), ("ok", "todo", "todo", "optional"))
+        self.assertTrue(all(i["fix"] for i in r["items"] if i["state"] != "ok"))
+        bare["providers"][1].update(found=True, ready=True, status="已登录")
+        self.fire({"session_id": "s", "hook_event_name": "UserPromptSubmit"})
+        state = {i["key"]: i["state"] for i in dashboard.readiness()["items"]}
+        self.assertEqual((state["lead"], state["reviewer-gpt"], state["reviewer-gemini"]), ("ok", "ok", "optional"))
+        self.assertNotIn("reviewers", state)
+
     def test_state_for_an_untouched_project(self):
         (self.tmp / "00_idea").mkdir()
         (self.tmp / "00_idea" / "idea.md").write_text("# 我的研究想法\n\n## 1. 一句话描述想法\n\n\n## 2. 别的\n", encoding="utf-8")
