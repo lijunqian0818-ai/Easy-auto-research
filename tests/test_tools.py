@@ -356,6 +356,33 @@ class Dashboard(Sandbox):
         json.dumps(state)
 
 
+class NewProject(unittest.TestCase):
+    def test_new_project_has_the_workflow_and_no_research(self):
+        import new_project
+        base = Path(tempfile.mkdtemp(prefix="ear-new-"))
+        self.addCleanup(shutil.rmtree, base, True)
+        dest = base / "idea-2"
+        made = new_project.create(dest)
+        self.assertTrue(made)
+        for rel in ("CLAUDE.md", "STATUS.md", "00_idea/idea.md", ".claude/agents/researcher.md", ".claude/settings.json",
+                    "tools/dashboard.py", "tools/templates/STATUS.md", "resources/approved.txt", "paper/references.bib",
+                    "reviews/inbox/.gitkeep", "experiments/src/.gitkeep"):
+            self.assertTrue((dest / rel).is_file(), rel)
+        for rel in ("team.json", ".dashboard", ".git", "AGENTS.md", ".codex", ".claude/settings.local.json"):
+            self.assertFalse((dest / rel).exists(), rel)
+        self.assertFalse(list(dest.rglob("__pycache__")))
+        self.assertEqual((dest / "STATUS.md").read_bytes(), (ROOT / "tools" / "templates" / "STATUS.md").read_bytes())
+        with self.assertRaises(ValueError):
+            new_project.create(dest)  # not empty any more
+        with self.assertRaises(ValueError):
+            new_project.create(ROOT / "experiments" / "nested")
+
+    def test_templates_match_what_the_dashboard_expects(self):
+        text = (ROOT / "tools" / "templates" / "STATUS.md").read_text(encoding="utf-8")
+        self.assertIn("**当前阶段：**", text)
+        self.assertEqual(text.count("⬜ 未开始"), 7)
+
+
 class Inventory(unittest.TestCase):
     def write(self, text: str) -> Path:
         d = Path(tempfile.mkdtemp(prefix="ear-skill-"))

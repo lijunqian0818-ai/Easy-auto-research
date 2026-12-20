@@ -1,7 +1,4 @@
 {
-  "model": "fable",
-  "effortLevel": "medium",
-  "fallbackModel": ["opus"],
   "permissions": {
     "allow": [
       "Bash(python tools/ask_reviewer.py *)",
@@ -14,28 +11,102 @@
   },
   "hooks": {
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "Notification": [
-      { "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PreToolUse": [
-      { "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PostToolUse": [
-      { "matcher": "Agent|Task|Skill", "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "matcher": "Agent|Task|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PostToolUseFailure": [
-      { "matcher": "Agent|Task|Skill", "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "matcher": "Agent|Task|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "SubagentStart": [
-      { "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "SubagentStop": [
-      { "hooks": [{ "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" 2>/dev/null || true", "async": true, "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\" || python3 \"$CLAUDE_PROJECT_DIR/tools/dashboard_hook.py\") 2>/dev/null || true",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
