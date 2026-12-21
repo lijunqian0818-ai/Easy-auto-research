@@ -9,7 +9,7 @@ Your role is the **advisor**: you decide at five gates and leave the rest of the
 
 ## 1. One-time setup (about 15 minutes)
 
-Open the dashboard (see "The team dashboard"). "Before you start" at the top of the Overview page tells you what is ready and what still needs attention. Each item is explained below.
+Open the dashboard (see "The team dashboard"). "Before you start" on the Home page tells you what is ready and what still needs attention. Each item is explained below.
 
 > **The desktop app makes this easiest.** Download the installer from the [Releases page](https://github.com/lijunqian0818-ai/Easy-auto-research/releases/latest) (`.exe` for Windows, `.dmg` for macOS) and open **Easy Auto Research**:
 > - "Before you start" checks for Python, Git and Claude Code. Click "Install" for a missing one: a window opens and installs it from its official source, so you can watch every step, and you confirm any terms there yourself.
@@ -144,7 +144,7 @@ Read the dashboard's Results page from top to bottom; it says it all on one page
 | What has been used so far | Tokens used so far, how long subagents ran, how many outside reviews were called, how many hours experiments ran, by stage. Not converted into money |
 | Paths that did not work | Dropped approaches and withdrawn outputs, **with the reason they were dropped**, folded away at the bottom and never deleted |
 
-The lead keeps this page up to date (`tools/board.py`, stored in `BOARD.json` in the project): when a new stage starts, at a gate, and when an approach works out or fails. When the page has something new, a small dot appears on its tab. The Overview page also shows a one-line summary at the top.
+The lead keeps this page up to date (`tools/board.py`, stored in `BOARD.json` in the project): when a new stage starts, at a gate, and when an approach works out or fails. When the page has something new, a small dot appears next to "Results" in the sidebar. The Home page also shows a one-line summary.
 
 Usage is counted from the session records on this computer (those of Claude Code, Codex and Antigravity), for this project only; a part that cannot be read is marked "incomplete". When each stage started is recorded even while the dashboard is closed. You can also run `python tools/ledger.py show` (when nothing has been counted yet, or the last count is more than 5 minutes old, it counts first). The lead also includes the usage in each gate report.
 
@@ -204,7 +204,7 @@ The dashboard is a web page that shows live what the team is doing and lets you 
 
 **Opening it:** run `python tools/dashboard.py --open` in the project folder; your browser opens http://127.0.0.1:8765 . On Windows you can double-click `启动面板.bat`; on macOS / Linux you can run `./start_dashboard.sh`. You can also tell Claude "open the dashboard". Keep that terminal window open while you use the dashboard; closing it stops the dashboard.
 
-**Changing the language:** click `English` / `中文` at the top right. The choice is saved in `team.json`, and the next time the lead starts work it talks to you and writes its reports in the same language. The first time, before you have chosen, the dashboard follows your browser's language and saves it in `team.json`, so notifications and the lead use that language too. The stage table in `STATUS.md` stays in Chinese (the dashboard reads it and shows it translated); the team's rules are in `CLAUDE.md`, with an English translation in `CLAUDE.en.md`.
+**Changing the language:** click `English` / `中文` at the bottom of the left sidebar (at the top in a narrow window). The choice is saved in `team.json`, and the next time the lead starts work it talks to you and writes its reports in the same language. The first time, before you have chosen, the dashboard follows your browser's language and saves it in `team.json`, so notifications and the lead use that language too. The stage table in `STATUS.md` stays in Chinese (the dashboard reads it and shows it translated); the team's rules are in `CLAUDE.md`, with an English translation in `CLAUDE.en.md`.
 
 **What you see:**
 
@@ -217,7 +217,7 @@ The dashboard is a web page that shows live what the team is doing and lets you 
 | Recently changed files | Which files the team has just written |
 | My idea | Three tabs: **My own words** (`00_idea/idea.md`, which you can edit directly; "Save" or Ctrl+S writes the file), **Research question by the lead** (`research_question.md`) and **Target results** (`target_paper.md`). The lead writes the last two and the dashboard only shows them; it tells you when the refined version is newer than your words |
 
-All of that is on the Overview page. Click a recently changed file, or a file name on the Results page, to open it on the dashboard (text and pictures, read only). More pages at the top:
+The first three are on the Home page, which also has four summary tiles and the "Before you start" checklist. The task log and recently changed files are on the Activity page, and My idea has its own page. Click a recently changed file, or a file name on the Results page, to open it on the dashboard (text and pictures, read only). The other pages in the left sidebar:
 
 | Page | What you can do |
 |---|---|
@@ -229,6 +229,8 @@ All of that is on the Overview page. Click a recently changed file, or a file na
 | Notifications | Computer and phone notifications on or off, quiet hours, which events, the project name used in messages; set up a phone channel and send a test message; see "Gate notifications" above |
 
 The project switches on the Line-up, Skills, Devices and Notifications pages are saved at once to `team.json` in the project and **apply the next time the lead starts work** (the round in progress is not affected). Switching a reviewer off is strict: calls to it are refused from then on. Skills and devices are rules written for the lead; it follows them, but nothing enforces them technically yet.
+
+**Experiment code language:** on the dashboard you can choose the main language of this project's experiment code (Python, Rust, C++, Julia, R; Python by default). It is saved as `code_language` in `team.json`; a new project can get it straight away with `new_project.py --code-lang rust`. The researcher writes the experiment code in `experiments/src/` in that language; the workflow's own tools stay Python. If you choose a language other than Python and its toolchain (such as Rust's cargo) is not installed on this computer, the dashboard's checklist says which official site to install it from; the team never installs system software itself.
 
 **A few notes:**
 - The dashboard refreshes every 2 seconds. It runs only on your own computer; only if you set up phone notifications does it send notices to the service you chose. The only project files it can change are `00_idea/idea.md` and `team.json`; it can also create a save point in `.savepoints/`. The secrets for phone notifications are kept outside the project, in `~/.easy-auto-research/notify.json`.

@@ -51,6 +51,17 @@ DEFAULT_EQUIPPED = [
 NOTE = "由面板（阵容 / 装备 / 设备三页）写入；组长每次开工时读取。手动修改也可以，格式不对的项会被忽略。"
 
 LANGUAGES = ["", "zh", "en"]  # "" = not chosen: the panel follows the browser, the lead follows the user
+# The main language of the research project's experiment code (experiments/src). The workflow's own
+# tools stay Python whatever is chosen here. Ordered as the dashboard lists them; the first is the default.
+# tools: what tools/inventory.py looks for; install: where the official installer is.
+CODE_LANGUAGES = {
+    "python": {"label": "Python", "tools": ["python"], "install": "https://www.python.org/downloads/"},
+    "rust": {"label": "Rust", "tools": ["cargo"], "install": "https://rustup.rs"},
+    "cpp": {"label": "C++", "tools": ["c++ compiler", "cmake"], "install": "https://cmake.org/download/"},
+    "julia": {"label": "Julia", "tools": ["julia"], "install": "https://julialang.org/downloads/"},
+    "r": {"label": "R", "tools": ["Rscript"], "install": "https://www.r-project.org/"},
+}
+DEFAULT_CODE_LANGUAGE = "python"
 EFFORTS = ["low", "medium", "high", "xhigh", "max", "ultra"]  # reasoning effort, where the reviewer's CLI has one
 NOTIFY_EVENTS = ["gate", "permission", "run", "lead_error"]  # what tools/notify.py may tell the user about
 _MODEL = re.compile(r"^[\w.:/()\- ]{0,80}$")
@@ -63,6 +74,7 @@ def defaults() -> dict:
         "version": 1,
         "lead": "claude",
         "language": "",
+        "code_language": DEFAULT_CODE_LANGUAGE,  # the experiments' main programming language (CODE_LANGUAGES)
         "reviewers": {key: True for key in REVIEWERS},
         # model "" = let the reviewer's own command-line tool decide; effort only applies to GPT
         "reviewer_options": {"gpt": {"model": "", "effort": "low"}, "gemini": {"model": ""}, "claude": {"model": ""}},
@@ -95,6 +107,12 @@ def clean(data: object) -> tuple[dict, list[str]]:
         out["language"] = language
     else:
         problems.append(f"语言只能是 zh 或 en：{language!r}")
+
+    code_language = data.get("code_language", DEFAULT_CODE_LANGUAGE)  # a team.json from before this key: Python
+    if isinstance(code_language, str) and code_language in CODE_LANGUAGES:
+        out["code_language"] = code_language
+    else:
+        problems.append(f"编程语言只能是 {' / '.join(CODE_LANGUAGES)}：{code_language!r}")
 
     reviewers = data.get("reviewers", {})
     if isinstance(reviewers, dict):

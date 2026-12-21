@@ -65,5 +65,6 @@ On Windows a whole path can be about 260 characters at most: when the project si
 - The dashboard (`python tools/dashboard.py`, http://127.0.0.1:8765) shows it too.
 - An experiment counts as done when running its command again says there is nothing left to run: `runs` only lists units that have started, not those that have not.
 - The raw files are in `experiments/results/<experiment>/<unit>/`: `state.json`, `metrics.jsonl`, `result.json`, `checkpoints/`.
+- When the experiment code is not Python (`code_language` in `team.json`), start each unit with `python tools/ckpt.py run <experiment> <unit> -- <command>`: it resumes and shows up here just the same; the conventions are in `python tools/ckpt.py run --help`.
 
 Messages from `run.py` and `tools/ckpt.py` follow the language in `team.json`.

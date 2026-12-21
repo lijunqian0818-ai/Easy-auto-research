@@ -19,6 +19,34 @@ the same command gets ckpt.Busy for that unit instead of writing over a run that
 
 Messages are in the language set in the project's team.json ("language": "en" or "zh"; Chinese
 when unset). lang() tells which, for experiment code that prints its own.
+
+Experiment code in another language (team.json's code_language: Rust, C++, Julia, R)
+-------------------------------------------------------------------------------------
+    python tools/ckpt.py run <exp> <unit> [--total N] [--every-minutes M] [--config KEY=VALUE ...] -- <command> [args...]
+
+runs <command> as one unit, from the project folder. This Python process holds the unit's lock and keeps its
+state.json up to date (status, step, heartbeat, and the line that continues it), so `savepoint.py runs` and the
+dashboard show the unit like any other. Running the same line again skips a finished unit and continues an
+unfinished one. The unit's settings (part of its identity): --config key=value, once per setting (a value that
+reads as JSON, such as 0.1, 3 or true, is that; any other is text), or --config '<JSON object>'. Windows PowerShell
+5.1 drops the quotes inside JSON, so use key=value there; the recorded line uses it whenever the values allow.
+<command> gets these environment variables:
+    CKPT_UNIT_DIR       experiments/results/<exp>/<unit>, absolute
+    CKPT_RESUME_DIR     the newest complete checkpoint folder; empty on a fresh start
+    CKPT_RESUME_STEP    the step of that checkpoint; empty on a fresh start
+    CKPT_EVERY_MINUTES  how often to write a checkpoint (default 10)
+    CKPT_CONFIG         the config as a JSON object ("{}" without it; a changed config is refused, as in Run)
+    CKPT_EXP, CKPT_UNIT, CKPT_ROOT
+and writes in CKPT_UNIT_DIR only:
+    checkpoints/step_XXXXXXXX/  (the step, at least 8 digits): write the files into
+        checkpoints/.tmp_step_XXXXXXXX_<pid>/ first, the empty file DONE last, then rename the folder.
+        A folder without DONE never counts. Complete ones older than the newest --keep (2) are removed for it.
+    metrics.jsonl       optional: append one JSON object per line, each with "step" (the progress shown)
+    result.json         when finished: a JSON object. Exit code 0 with result.json marks the unit done;
+                        any other exit marks it failed. Ctrl+C leaves it interrupted, to be continued.
+It never writes state.json or .lock itself: they belong to this process. If this process is killed, on Windows
+the program ends with it; elsewhere the unit counts as running until the program ends, so no second copy starts.
+A relative <command> path is taken from the project folder.
 """
 from __future__ import annotations
 
@@ -95,7 +123,8 @@ run.metrics() 会去掉重复的那部分。它靠 step 判断，所以 run.log 
 只用于测试的参数（如 --crash-at）不该出现在“继续”的命令里：传 drop_flags={"--crash-at": 1, "--slow": 0}
 （参数名 -> 它后面跟几个值），记下的命令就不带它们。
 
-完整示例：experiments/src/_template/run.py    查看进度：python tools/savepoint.py runs"""
+完整示例：experiments/src/_template/run.py    查看进度：python tools/savepoint.py runs
+其他语言（Rust、C++、Julia、R）的实验：python tools/ckpt.py run --help"""
 
 USAGE_EN = """ckpt.py: experiments that can always be continued. Run the same command again: finished units are
 skipped, an unfinished one goes on from its newest complete checkpoint.
@@ -139,7 +168,8 @@ Arguments only for testing (such as --crash-at) should not be part of the comman
 pass drop_flags={"--crash-at": 1, "--slow": 0} (argument -> how many values follow it) and the recorded
 command leaves them out.
 
-Full example: experiments/src/_template/run.py    Progress: python tools/savepoint.py runs"""
+Full example: experiments/src/_template/run.py    Progress: python tools/savepoint.py runs
+Experiments in another language (Rust, C++, Julia, R): python tools/ckpt.py run --help"""
 
 # Every other message for the user, in the two languages team.json can choose (see lang()).
 TEXT = {
@@ -163,6 +193,16 @@ TEXT = {
         "low_disk": "磁盘只剩 {mb:.0f} MB，存档可能写不下；请清理磁盘。",
         "save_failed": "第 {step} 步的存档没有写成（{e}）；上一个完整存档还在，实验继续运行。",
         "save_long_path": "路径太长可能是原因（Windows 默认最多约 260 个字符）：把项目放到更短的路径下，或用更短的实验名。",
+        "cli_done": "{name} 已经跑完（有 result.json），没有要做的了。",
+        "cli_resume": "{name} 从第 {step} 步的存档继续。",
+        "cli_no_result": "命令正常结束，但没有写 result.json",
+        "cli_exit": "命令以退出码 {code} 结束",
+        "cli_not_started": "命令启动不了：{e}",
+        "cli_blocked": "Windows 的“智能应用控制”拦下了这个程序：没有签名、刚编译出来的程序有时会被它拦住，"
+                       "而且同一个文件会一直被拦。改动代码后重新编译，生成的是另一个文件，往往就能运行；仍被拦时请告诉用户，由用户决定怎么处理。",
+        "cli_no_command": "请在 -- 后面写要运行的命令，例如：python tools/ckpt.py run my_exp seed=0 -- cargo run --release",
+        "cli_bad_config": "--config 要是一个 JSON 对象，或者 键=值（可写多个 --config）：{e}。"
+                          "Windows PowerShell 5.1 会去掉 JSON 里的引号，在那里请写成 --config seed=0 --config opt=adam。",
     },
     "en": {
         "not_json": "A value of type {kind} cannot be stored as JSON ({obj}); turn it into numbers, strings or lists first, "
@@ -192,6 +232,17 @@ TEXT = {
                        "there and the experiment goes on.",
         "save_long_path": " The path may be too long (Windows allows about 260 characters by default): move the project to a "
                           "shorter path, or use a shorter experiment name.",
+        "cli_done": "{name} is finished already (it has result.json): nothing to do.",
+        "cli_resume": "{name} goes on from the checkpoint at step {step}.",
+        "cli_no_result": "the command ended normally but wrote no result.json",
+        "cli_exit": "the command ended with exit code {code}",
+        "cli_not_started": "The command could not be started: {e}",
+        "cli_blocked": "Windows Smart App Control blocked this program: it sometimes blocks unsigned programs that were just "
+                       "compiled, and keeps blocking the same file. After a change to the code a new build is another file "
+                       "and often runs; if it is still blocked, tell the user, who decides what to do about it.",
+        "cli_no_command": "Write the command to run after --, for example: python tools/ckpt.py run my_exp seed=0 -- cargo run --release",
+        "cli_bad_config": "--config must be a JSON object or key=value (--config may be given more than once): {e}. "
+                          "Windows PowerShell 5.1 drops the quotes inside JSON: there, write --config seed=0 --config opt=adam.",
     },
 }
 
@@ -928,9 +979,308 @@ def sweep(exp: str, grid: dict[str, list], seeds: list[int], **run_kwargs) -> It
                 yield run
 
 
-if __name__ == "__main__":
+# ---------------------------------------------------------------- other languages: ckpt.py run
+
+def _logged_step(folder: Path) -> int | None:
+    """The largest step logged in metrics.jsonl since the last "_resumed" marker (read from the end of the file)."""
     try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        with open(folder / "metrics.jsonl", "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 65536))
+            lines = f.read().split(b"\n")
+    except OSError:
+        return None
+    best = None
+    for line in reversed(lines):
+        try:
+            row = json.loads(line.decode("utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        if "_resumed" in row:
+            break
+        if _is_step(row.get("step")) and (best is None or row["step"] > best):
+            best = int(row["step"])
+    return best
+
+
+def _progress(run: Run) -> int:
+    """How far a unit run by another program has got: its newest complete checkpoint or its newest logged step."""
+    complete = run._complete()
+    steps = [run.state.get("step") if _is_step(run.state.get("step")) else 0,
+             complete[0][0] if complete else 0, _logged_step(run.dir) or 0]
+    return int(max(steps))
+
+
+def _tidy(run: Run) -> None:
+    """Keep the newest `keep` complete checkpoints; once the program has ended, also its half-written ones."""
+    for _, path in run._complete()[run.keep:]:
+        _drop(path)
+
+
+def _tidy_after(run: Run) -> None:
+    _tidy(run)
+    folder = run.dir / "checkpoints"
+    if folder.is_dir() and not _is_link(folder):
+        for other in folder.iterdir():  # the program is gone: nothing is being written any more
+            if re.fullmatch(r"\.(tmp|old)_step_\d+_\d+", other.name) or (
+                    re.fullmatch(r"step_\d{8,}", other.name) and not (other / "DONE").is_file()):
+                _drop(other)
+
+
+def _program(command: list[str]) -> list[str]:
+    """`command` with a relative program path (one with a folder in it, such as target/release/x.exe) made
+    absolute from the project folder: Windows does not look up a relative path written with forward slashes."""
+    first = command[0]
+    if ("/" in first or os.sep in first) and not os.path.isabs(first):
+        return [os.path.normpath(ROOT / first), *command[1:]]
+    return command
+
+
+def _job_for(child: subprocess.Popen):
+    """Windows: put the program in a job object that ends it when this process ends, however this process ends
+    (End task, taskkill /F). Without it the program lives on after its lock is gone, and a continue starts a
+    second copy that writes the same checkpoints. Returns the job's handle (keep it open while the program
+    runs, close it with _close_job), or None where that is not possible."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Basic(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
+
+        class Extended(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", Basic), ("IoInfo", ctypes.c_uint64 * 6),
+                        ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel32.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+        kernel32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+        kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        job = kernel32.CreateJobObjectW(None, None)  # not inheritable, so only this process holds it
+        if not job:
+            return None
+        info = Extended()
+        info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if (kernel32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))  # extended limits
+                and kernel32.AssignProcessToJobObject(job, int(child._handle))):
+            return job
+        kernel32.CloseHandle(job)
     except Exception:
         pass
-    print(USAGE_EN if lang() == "en" else USAGE)
+    return None
+
+
+def _close_job(job) -> None:
+    """Close the job: whatever the program left running ends with it."""
+    if job is not None:
+        try:
+            import ctypes
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(job))
+        except Exception:
+            pass
+
+
+def run_command(exp: str, unit: str, command: list[str], config: dict | None = None, total: int | None = None,
+                every_minutes: float = 10, keep: int = 2, device: str = "", recorded: list[str] | None = None) -> int:
+    """Run `command` (any program, any language) as the unit `exp`/`unit` and keep its state.json for it; see
+    the module's documentation for what the program gets and writes. Returns the exit code to pass on: 0 when
+    the unit is done (or was already). Raises Busy (another live process runs the unit) and Refused (a bad
+    name, or results made with another config). `recorded`: the command line that continues the unit."""
+    config = {} if config is None else config
+    run = Run(exp, unit, config, total=total, every_minutes=every_minutes, keep=keep, device=device)
+    if recorded:
+        run.state.update(command=_quote(recorded), argv=list(recorded))
+    name = f"{exp}/{unit}"
+    if run.is_done():
+        print(_say("cli_done", name=name))
+        return 0
+    run._claim()
+    try:
+        complete = run._complete()
+        step, folder = complete[0] if complete else (0, None)
+        metrics = run.dir / "metrics.jsonl"
+        if folder is not None and metrics.is_file() and metrics.stat().st_size:
+            run._append({"_resumed": step})  # rows logged after this step by the earlier attempt no longer count
+        if run._metrics is not None:  # the program appends to the file itself: let go of it
+            _close(run._metrics)
+            run._metrics = None
+        if folder is not None:
+            print(_say("cli_resume", name=name, step=step))
+        run.state.pop("error", None)
+        run._beat(True, status="running", step=step, resumed_at=run.state["resumed_at"] + ([step] if folder else []))
+        env = {**os.environ, "CKPT_ROOT": str(ROOT), "CKPT_EXP": exp, "CKPT_UNIT": unit, "CKPT_UNIT_DIR": str(run.dir),
+               "CKPT_RESUME_DIR": str(folder) if folder is not None else "",
+               "CKPT_RESUME_STEP": str(step) if folder is not None else "",
+               "CKPT_EVERY_MINUTES": f"{every_minutes:g}", "CKPT_CONFIG": json.dumps(run.state["config"], ensure_ascii=False)}
+        # Elsewhere the program gets a copy of the lock: the unit counts as running (and a second copy is refused)
+        # for as long as the program lives, even if this process is killed first. Windows uses a job instead.
+        lock = _LOCKS.get(os.path.normcase(os.path.abspath(run.dir)))
+        keep = (lock.fileno(),) if lock is not None and os.name != "nt" else ()
+        try:
+            child = subprocess.Popen(_program(command), cwd=ROOT, env=env, pass_fds=keep)
+        except OSError as e:
+            why = _say("cli_not_started", e=e)
+            if getattr(e, "winerror", None) == 4551:  # "An Application Control policy has blocked this file"
+                why += " " + _say("cli_blocked")
+            print(why, file=sys.stderr)
+            run.fail(why)
+            return 127
+        job = _job_for(child)
+        try:
+            while True:
+                try:
+                    code = child.wait(timeout=HEARTBEAT_SECONDS)
+                    break
+                except subprocess.TimeoutExpired:
+                    run._beat(True, step=_progress(run))
+                    _tidy(run)
+        except BaseException:  # Ctrl+C reaches the program too (same console); give it a moment to stop
+            try:
+                child.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+            run._beat(True, step=_progress(run))  # status stays "running": without the lock it reads as interrupted
+            raise
+        finally:
+            _close_job(job)
+        step = _progress(run)
+        _tidy_after(run)
+        if code == 0 and (run.dir / "result.json").is_file():
+            run._beat(True, status="done", step=step)
+            run._release()
+            _notify(exp, unit, "done")
+            return 0
+        run.state["step"] = step
+        run.fail(_say("cli_no_result") if code == 0 else _say("cli_exit", code=code))
+        return code or 1
+    finally:
+        run._release()
+
+
+_CONFIG_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
+_CONFIG_TEXT = re.compile(r"[A-Za-z0-9_.+/:-]+")  # text that every shell passes on unchanged, without quotes
+
+
+def _config_item(text: str) -> dict:
+    """One --config: a JSON object, or key=value (the value as JSON when it reads as JSON, else as text)."""
+    stripped = text.strip()
+    if stripped.startswith("{") or "=" not in stripped:
+        config = json.loads(stripped)
+        if not isinstance(config, dict):
+            raise ValueError(type(config).__name__)
+        return config
+    key, _, value = stripped.partition("=")
+    if not _CONFIG_KEY.fullmatch(key):
+        raise ValueError(f"not a key: {key!r}")
+    try:
+        return {key: json.loads(value)}
+    except ValueError:
+        return {key: value}
+
+
+def _config_args(config: dict) -> list[str] | None:
+    """`config` as --config key=value arguments that need no quotes in PowerShell, cmd or a Unix shell and read
+    back as the same config. None when a value cannot be written so (a list, a dict, text with spaces...)."""
+    out = []
+    for key, value in config.items():
+        if not isinstance(key, str) or not _CONFIG_KEY.fullmatch(key):
+            return None
+        if isinstance(value, str):
+            try:
+                json.loads(value)
+                return None  # "3" or "true" as text would come back as a number or a truth value
+            except ValueError:
+                pass
+            if not _CONFIG_TEXT.fullmatch(value):
+                return None
+            text = value
+        elif value is None or isinstance(value, (bool, int, float)):
+            text = json.dumps(value)
+        else:
+            return None
+        if _config_item(f"{key}={text}") != {key: value}:
+            return None
+        out += ["--config", f"{key}={text}"]
+    return out
+
+
+def _recorded(args: list[str], config: dict | None = None) -> list[str]:
+    """The line that runs ckpt.py again with `args`, from the project folder, as _argv() writes it. With `config`,
+    its --config arguments are written as key=value where they can be, so the line also works in PowerShell 5.1."""
+    plain = _config_args(config) if config is not None else None
+    if plain is not None:
+        split = args.index("--") if "--" in args else len(args)
+        args = [*_without(args[:split], {"--config": 1}), *plain, *args[split:]]
+    saved = sys.argv
+    try:
+        sys.argv = [str(Path(__file__).resolve()), *args]
+        return _argv()
+    finally:
+        sys.argv = saved
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv:
+        print(USAGE_EN if lang() == "en" else USAGE)
+        return 0
+    ap = argparse.ArgumentParser(prog="ckpt.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="run a program in any language as one resumable unit",
+                       usage="ckpt.py run [options] exp unit -- command [args ...]",
+                       description=__doc__.partition("-------------------------------------------------------------------------------------\n")[2],
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    r.add_argument("exp", help="the experiment's name (a folder under experiments/results/)")
+    r.add_argument("unit", help="the unit's name, e.g. lr=0.1_seed=0")
+    r.add_argument("--total", type=int, default=None, help="the last step, for the progress shown")
+    r.add_argument("--every-minutes", type=float, default=10, help="how often the program should save (default 10)")
+    r.add_argument("--keep", type=int, default=2, help="complete checkpoints to keep (default 2)")
+    r.add_argument("--config", action="append", default=[], metavar="KEY=VALUE|JSON",
+                   help="one of the unit's settings as key=value (give it once per setting), or all of them as a JSON "
+                        "object; part of the unit's identity")
+    r.add_argument("--device", default="", help="where it runs, e.g. local-cpu (recorded only)")
+    # everything after the first -- is the program's own: split it off before argparse sees it
+    split = argv.index("--") if "--" in argv else len(argv)
+    args, command = ap.parse_args(argv[:split]), argv[split + 1:]
+    if not command:
+        print(_say("cli_no_command"), file=sys.stderr)
+        return 2
+    config: dict = {}
+    try:
+        for item in args.config:
+            config.update(_config_item(item))
+    except ValueError as e:
+        print(_say("cli_bad_config", e=e), file=sys.stderr)
+        return 2
+    try:
+        return run_command(args.exp, args.unit, command, config, total=args.total, every_minutes=args.every_minutes,
+                           keep=args.keep, device=args.device, recorded=_recorded(argv, config))
+    except Busy as e:
+        print(e, file=sys.stderr)
+        return 3
+    except Refused as e:
+        print(e, file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

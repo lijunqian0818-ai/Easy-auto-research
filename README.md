@@ -6,7 +6,7 @@
 
 A multi-agent research workflow: one model leads a small team (literature scout, researcher, writer), models from other vendors review the work independently, and you approve at five gates.
 
-> 目前是早期版本，面向 optimization × AI 方向，面板可以在中文和英文之间切换（右上角），组长会用你选的语言和你交流；团队规则和使用说明另有英文译本（`CLAUDE.en.md`、`GUIDE.en.md`）。组长为 Claude 的流程最完整；组长为 GPT（Codex）或 Gemini（Antigravity）是试验功能，只验证过各个机制，还没有跑完过一个完整的研究阶段。
+> 目前是早期版本，面向 optimization × AI 方向，面板可以在中文和英文之间切换（左侧栏底部），组长会用你选的语言和你交流；团队规则和使用说明另有英文译本（`CLAUDE.en.md`、`GUIDE.en.md`）。组长为 Claude 的流程最完整；组长为 GPT（Codex）或 Gemini（Antigravity）是试验功能，只验证过各个机制，还没有跑完过一个完整的研究阶段。
 
 ## 它能做什么
 
@@ -52,7 +52,7 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 /easy-research:new
 ```
 
-最后一条会帮你建一个研究项目文件夹，并告诉你接下来怎么做：用 Claude Code 打开那个文件夹，写下想法，输入 `/kickoff`。新项目的语言按你和它说话的语言设好（中文或英文）；想换时，打开面板点右上角的 **中文** / **English**，组长也会改用这种语言和你交流。
+最后一条会帮你建一个研究项目文件夹，并告诉你接下来怎么做：用 Claude Code 打开那个文件夹，写下想法，输入 `/kickoff`。新项目的语言按你和它说话的语言设好（中文或英文）；想换时，打开面板点左侧栏底部的 **中文** / **English**，组长也会改用这种语言和你交流。
 
 遇到问题时：
 
@@ -69,13 +69,13 @@ A multi-agent research workflow: one model leads a small team (literature scout,
    ```
    python tools/new_project.py ../my-research
    ```
-   它会在模板文件夹**旁边**（`../` 的意思是"上一层"，也就是和模板文件夹并排）新建你自己的研究项目文件夹 `my-research`。没发表的想法只放在这里。
+   它会在模板文件夹**旁边**（`../` 的意思是"上一层"，也就是和模板文件夹并排）新建你自己的研究项目文件夹 `my-research`。没发表的想法只放在这里。实验代码想用 Rust、C++、Julia 或 R 写时，在命令后面加 `--code-lang rust`（或 `cpp`、`julia`、`r`；默认 Python），以后也能在面板里改。
 3. 用 Claude Code 打开新建的 `my-research` 文件夹。
-4. 想看面板：在 `my-research` 里双击 `启动面板.bat`（Windows），或在那里的终端运行 `./start_dashboard.sh`（macOS / Linux）或 `python tools/dashboard.py --open`。点右上角的 **中文** / **English** 可以换语言，组长也会改用这种语言和你交流。
-5. 在 `00_idea/idea.md` 里写下你的想法（也可以写在面板"总览"页的"我的想法"里并保存）。
+4. 想看面板：在 `my-research` 里双击 `启动面板.bat`（Windows），或在那里的终端运行 `./start_dashboard.sh`（macOS / Linux）或 `python tools/dashboard.py --open`。点左侧栏底部的 **中文** / **English** 可以换语言，组长也会改用这种语言和你交流。
+5. 在 `00_idea/idea.md` 里写下你的想法（也可以写在面板的"我的想法"页里并保存）。
 6. 在 Claude 里输入 `/kickoff`。
 
-面板"总览"页最上面的"开始之前"会告诉你还缺什么。
+面板"主页"上的"开始之前"会告诉你还缺什么。
 
 详细说明见 [使用说明.md](使用说明.md)，团队规则和完整流程见 [CLAUDE.md](CLAUDE.md)。
 
@@ -87,7 +87,7 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 | `.claude/` | 队员的角色设定、快捷命令、面板的记录钩子 |
 | `tools/` | 面板（`i18n.py` 是英文翻译表）、外部审稿、搜索、下载、本机探测、换组长的生成器、新建项目 |
 | `tests/` | 这个模板自己的自动化测试：`python -m unittest discover -s tests`（新建的研究项目里没有它） |
-| `team.json` | 团队配置，第一次打开面板时（或用 `new_project.py --lang` 新建项目时）自动创建，由面板写入（不进仓库） |
+| `team.json` | 团队配置（含实验代码语言 `code_language`），第一次打开面板时（或用 `new_project.py --lang` / `--code-lang` 新建项目时）自动创建，由面板写入（不进仓库） |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | 研究各阶段的产出 |
 
 ## 必须知道的事

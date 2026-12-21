@@ -65,3 +65,4 @@ Windows 上整条路径最多约 260 个字符：项目放得太深或实验名�
 - 面板（`python tools/dashboard.py`，http://127.0.0.1:8765）里也能看到。
 - 一个实验算做完，要以"再运行一次它的命令，提示没有要跑的"为准：`runs` 只能列出开始过的单元，还没开始的它看不到。
 - 原始文件在 `experiments/results/<实验名>/<单元名>/`：`state.json`、`metrics.jsonl`、`result.json`、`checkpoints/`。
+- 实验代码不是 Python 时（`team.json` 的 `code_language`），每个单元用 `python tools/ckpt.py run <实验名> <单元名> -- <命令>` 启动，同样能续跑、能在这里看到；约定见 `python tools/ckpt.py run --help`。

@@ -5,97 +5,160 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Easy Auto Research</title>
 <style>
+  /* The same look as the research dashboard (tools/dashboard.html): one dark theme, near-black layers, hairline
+     borders, quiet greys and a single violet accent. Status colours appear only where they carry meaning. */
   :root {
-    --bg: #f6f5f1; --surface: #ffffff; --surface-2: #f0eee8; --line: #e2dfd6;
-    --text: #1f1e1b; --text-2: #5c5a53; --text-3: #8a877e;
-    --accent: #2f5fb3; --accent-text: #ffffff;
-    --ok-bg: #e2f1e6; --ok: #1e6b3a;
-    --warn-bg: #fbeed3; --warn: #8a5a00;
-    --bad-bg: #fbe3e0; --bad: #a12a1e;
-    --idle-bg: #eceae4; --idle: #5c5a53;
-    --radius: 10px;
-    --font: -apple-system, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #17171a; --surface: #202024; --surface-2: #29292e; --line: #34343a;
-      --text: #ecebe7; --text-2: #b3b1aa; --text-3: #86847d;
-      --accent: #8fb4f5; --accent-text: #10213f;
-      --ok-bg: #1a3324; --ok: #8fd3a5;
-      --warn-bg: #3a2f14; --warn: #edc679;
-      --bad-bg: #40201c; --bad: #f2a69c;
-      --idle-bg: #2b2b30; --idle: #b3b1aa;
-    }
+    color-scheme: dark;
+    --bg: #0c0c0e; --side: #0f0f12; --surface: #141417; --surface-2: #1a1a1e; --surface-3: #222227; --inset: #0f0f12;
+    --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .11); --hover: rgba(255, 255, 255, .045);
+    --text: #ececee; --text-2: #a7a7ae; --text-3: #8b8b93;
+    --accent: #a99cff; --accent-btn: #6b5ae6; --accent-btn-hover: #5f4ed9; --accent-soft: rgba(169, 156, 255, .13); --accent-line: rgba(169, 156, 255, .42);
+    --ok: #8fc4a6; --ok-bg: rgba(143, 196, 166, .10);
+    --warn: #d9b878; --warn-bg: rgba(217, 184, 120, .10); --warn-line: rgba(217, 184, 120, .38);
+    --bad: #e59a91; --bad-bg: rgba(229, 154, 145, .10); --bad-line: rgba(229, 154, 145, .38);
+    --idle: #a7a7ae; --idle-bg: rgba(255, 255, 255, .055);
+    --radius: 14px; --radius-sm: 10px;
+    --shadow: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 10px 30px -18px rgba(0, 0, 0, .9);
+    --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--font); }
-  main { max-width: 920px; margin: 0 auto; padding: 22px 18px 48px; }
-  header { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 18px; }
-  h1 { font-size: 21px; margin: 0; font-weight: 650; }
-  h2 { font-size: 15px; margin: 0 0 4px; font-weight: 650; }
-  .sub { color: var(--text-3); font-size: 12.5px; }
-  .lead { color: var(--text-2); margin: 0 0 12px; }
+  [hidden] { display: none !important; }  /* a class that sets display must not show a hidden element */
+  html { background: var(--bg); scrollbar-color: #2b2b31 transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  ::selection { background: rgba(169, 156, 255, .32); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- top bar: the app's name, its version and the language ---- */
+  .appbar { position: sticky; top: 0; z-index: 10; background: rgba(15, 15, 18, .94); backdrop-filter: blur(10px);
+         border-bottom: 1px solid var(--line); }
+  .topin { max-width: 900px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 11px; }
+  .logo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--accent);
+          background: linear-gradient(160deg, #22202f, #141319); border: 1px solid var(--accent-line);
+          box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 6px 18px -8px rgba(107, 90, 230, .55); }
+  .brandname { font-weight: 650; font-size: 14px; letter-spacing: .01em; }
   .spacer { flex: 1; }
-  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 14px; }
-  button { font: inherit; font-size: 13px; padding: 6px 13px; border-radius: 7px; border: 1px solid var(--line);
-           background: var(--surface-2); color: var(--text); cursor: pointer; white-space: nowrap; }
-  button:hover:not(:disabled) { border-color: var(--text-3); }
-  button:disabled { opacity: .55; cursor: default; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-  button.link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  input, textarea, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
-                            border-radius: 7px; padding: 7px 9px; width: 100%; }
-  textarea { min-height: 96px; resize: vertical; }
-  label { display: block; font-size: 12.5px; color: var(--text-2); margin: 10px 0 4px; font-weight: 600; }
+  button.ghost { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--text-2); font-weight: 500; padding: 6px 10px; }
+  button.ghost:hover { background: var(--hover); color: var(--text); }
+
+  main { max-width: 900px; margin: 0 auto; padding: 28px 24px 56px; }
+  .pagehead { margin: 4px 0 22px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .pagesub { margin: 6px 0 0; color: var(--text-2); font-size: 13.5px; max-width: 72ch; }
+  h2 { font-size: 14px; margin: 0; font-weight: 620; color: var(--text); letter-spacing: .005em; }
+  .sub { color: var(--text-3); font-size: 12.5px; }
+  .lead { color: var(--text-2); font-size: 13px; margin: 6px 0 14px; max-width: 80ch; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px;
+            margin-bottom: 16px; box-shadow: var(--shadow); }
+  .sechead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sechead svg.i { color: var(--text-3); width: 17px; height: 17px; }
+
+  /* ---- buttons and fields ---- */
+  button { font: inherit; font-size: 13px; font-weight: 550; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line-2);
+           background: var(--surface-3); color: var(--text); cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
+  button:hover { background: #2a2a30; }
+  button.primary { background: var(--accent-btn); border-color: rgba(255, 255, 255, .12); color: #fff;
+                   box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset; }
+  button.primary:hover { background: var(--accent-btn-hover); }
+  button:disabled { opacity: .42; cursor: default; }
+  button:disabled:hover { background: var(--surface-3); }
+  button.primary:disabled:hover { background: var(--accent-btn); }
+  button.link { border: 0; padding: 0; background: none; font-weight: 400; color: var(--accent); text-align: left; }
+  button.link:hover { text-decoration: underline; background: none; }
+  input, textarea, select { font: inherit; color: var(--text); background: var(--inset); border: 1px solid var(--line-2);
+                            border-radius: 8px; padding: 7px 10px; width: 100%; min-width: 0; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input::placeholder, textarea::placeholder { color: var(--text-3); }
+  textarea { min-height: 110px; resize: vertical; line-height: 1.65; }
+  label { display: block; font-size: 12.5px; color: var(--text-2); margin: 14px 0 5px; font-weight: 550; }
+  .help { margin: 5px 0 0; color: var(--text-3); font-size: 12.5px; }
   .row { display: flex; gap: 8px; align-items: center; }
   .row > input { flex: 1; }
-  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 999px; font-size: 12px;
-          font-weight: 600; white-space: nowrap; background: var(--idle-bg); color: var(--idle); }
-  .chip.ok { background: var(--ok-bg); color: var(--ok); }
-  .chip.warn { background: var(--warn-bg); color: var(--warn); }
-  .chip.bad { background: var(--bad-bg); color: var(--bad); }
-  .checks { display: grid; gap: 8px; margin-top: 6px; }
-  .check { display: grid; grid-template-columns: 150px 1fr auto; gap: 4px 12px; align-items: center;
-           padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
-  .check .what { font-weight: 600; }
-  .check .why { color: var(--text-2); font-size: 12.5px; }
-  .check .acts { display: flex; gap: 6px; }
-  .ready { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
-  @media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } .check { grid-template-columns: 1fr; } }
-  .projects { display: grid; gap: 8px; margin-top: 8px; }
-  .proj { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface-2); }
-  .proj .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .proj .name { font-weight: 650; font-size: 14.5px; }
-  .proj .path { font-family: var(--mono); font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; }
-  .proj .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .note { padding: 9px 12px; border-radius: 8px; margin-top: 10px; font-size: 13px; }
-  .note.ok { background: var(--ok-bg); color: var(--ok); }
-  .note.bad { background: var(--bad-bg); color: var(--bad); }
-  .note.warn { background: var(--warn-bg); color: var(--warn); }
+  .formfoot { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+  /* ---- status chips: quiet, outlined ---- */
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 999px; line-height: 1.6;
+          font-size: 12px; font-weight: 550; white-space: nowrap; background: var(--idle-bg); color: var(--idle);
+          border: 1px solid rgba(255, 255, 255, .05); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(143, 196, 166, .16); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(217, 184, 120, .18); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); border-color: rgba(229, 154, 145, .18); }
+
+  /* ---- before you start ---- */
+  .checks { display: grid; gap: 8px; }
+  .check { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center;
+           padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2);
+           box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset; }
+  .check .what { font-weight: 600; }
+  .check .why { color: var(--text-2); font-size: 12.5px; margin-top: 3px; }
+  .check .acts { display: flex; gap: 6px; }
+  .ready { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ready + .checks { margin-top: 10px; }
+  .prepfoot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+
+  /* ---- my projects ---- */
+  .projects { display: grid; gap: 8px; margin-top: 14px; }
+  .proj { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface-2); min-width: 0;
+          box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset; }
+  .proj .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .proj .name { font-weight: 620; font-size: 14.5px; overflow-wrap: anywhere; }
+  .proj .path { font-family: var(--mono); font-size: 12px; color: var(--text-3); overflow-wrap: anywhere; margin-top: 2px; }
+  .proj .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .proj .acts button { padding: 4px 12px; font-size: 12.5px; border-radius: 7px; }
+
+  /* ---- notes, banners, the dialog ---- */
+  .note { padding: 9px 12px; border-radius: var(--radius-sm); margin-top: 12px; font-size: 13px; color: var(--text);
+          border: 1px solid var(--line-2); background: var(--surface-2); overflow-wrap: anywhere; }
+  .note.ok { background: var(--ok-bg); border-color: rgba(143, 196, 166, .16); }
+  .note.bad { background: var(--bad-bg); border-color: var(--bad-line); }
+  .note.warn { background: var(--warn-bg); border-color: var(--warn-line); }
   .empty { color: var(--text-3); padding: 6px 0; }
-  .banner { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
-  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text);
-           width: min(760px, 92vw); padding: 0; }
-  dialog::backdrop { background: rgba(0,0,0,.35); }
-  dialog .body { padding: 16px 18px; }
-  dialog pre { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--line);
-               border-radius: 8px; padding: 10px; max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-  dialog .foot { display: flex; gap: 8px; justify-content: flex-end; padding: 0 18px 16px; }
-  footer { color: var(--text-3); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+  section.banner { background: var(--warn-bg); border-color: var(--warn-line); box-shadow: 3px 0 0 var(--warn) inset, var(--shadow);
+                   padding: 12px 16px; color: var(--text); }
+  dialog { width: min(760px, 92vw); max-height: 88vh; padding: 0; border: 1px solid var(--line-2); border-radius: var(--radius);
+           background: var(--surface); color: var(--text); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .9); }
+  dialog::backdrop { background: rgba(0, 0, 0, .62); }
+  dialog .body { padding: 18px 20px 6px; }
+  dialog pre { margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.6; background: var(--inset); border: 1px solid var(--line);
+               border-radius: var(--radius-sm); padding: 12px 14px; max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  dialog .foot { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 20px 18px; }
+  footer { color: var(--text-3); font-size: 12.5px; display: flex; gap: 18px; flex-wrap: wrap; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  footer button.link { color: var(--text-2); }
+  footer button.link:hover { color: var(--text); }
   .busy::after { content: " …"; }
+
+  @media (max-width: 680px) {
+    .topin { padding: 10px 14px; }
+    main { padding: 20px 14px 48px; }
+    h1 { font-size: 22px; }
+    section { padding: 15px 14px; border-radius: 12px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .check { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v5.8L5.2 18a1.9 1.9 0 0 0 1.6 2.9h10.4a1.9 1.9 0 0 0 1.6-2.9l-5.3-8.7V3.5"/><path d="M7.6 14.5h8.8"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5M12 3.5C9.7 5.9 8.6 8.7 8.6 12s1.1 6.1 3.4 8.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12.3 2.7 2.7L16 9.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.3l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+</svg>
+<div class="appbar"><div class="topin">
+  <span class="logo" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span>
+  <span class="brandname">Easy Auto Research</span>
+  <span class="sub" id="version"></span>
+  <span class="spacer"></span>
+  <button class="ghost" id="lang" type="button"><svg class="i" aria-hidden="true"><use href="#i-lang"/></svg><span id="lang-label">English</span></button>
+</div></div>
 <main>
-  <header>
+  <header class="pagehead">
     <h1 data-t="title">AI 研究团队</h1>
-    <span class="sub" id="version"></span>
-    <span class="spacer"></span>
-    <button id="lang" type="button">English</button>
+    <p class="pagesub" data-t="tagline">从一个想法开始：建一个研究项目，交给 AI 研究团队推进。</p>
   </header>
 
   <section class="banner" id="gone" hidden><span data-t="app_gone">app 已经关闭了：请重新打开 Easy Auto Research。</span></section>
@@ -106,35 +169,40 @@
   </section>
 
   <section id="prep">
-    <h2 data-t="prep_title">准备工作</h2>
+    <div class="sechead"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><h2 data-t="prep_title">准备工作</h2></div>
     <p class="lead" data-t="prep_lead">这套研究流程要用到下面三样东西。缺哪个，点“安装”：会打开一个窗口，从官方来源安装，你能看到每一步；有需要你同意的地方，会在那个窗口里问你。装完点“重新检查”。</p>
     <div class="ready" id="ready" hidden><span class="chip ok" data-t="all_ready">✓ 准备就绪</span>
       <button class="link" type="button" id="show-checks" data-t="show_checks">查看详情</button></div>
     <div class="checks" id="checks"><div class="empty busy" data-t="checking">正在检查这台电脑</div></div>
-    <div class="row" style="margin-top:10px"><button type="button" id="recheck" data-t="recheck">重新检查</button>
+    <div class="prepfoot"><button type="button" id="recheck" data-t="recheck">重新检查</button>
       <span class="sub" id="checked-at"></span></div>
   </section>
 
   <section>
-    <h2 data-t="new_title">新建研究项目</h2>
+    <div class="sechead"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><h2 data-t="new_title">新建研究项目</h2></div>
     <p class="lead" data-t="new_lead">每个想法一个文件夹。里面是 AI 研究团队的全部规则和工具，你的研究内容也都放在里面。</p>
+    <label for="name" data-t="name">项目名字</label>
+    <input id="name" maxlength="80" data-tp="name_ph" placeholder="比如：自适应步长 SGD">
     <div class="grid2">
-      <div><label for="name" data-t="name">项目名字</label><input id="name" maxlength="80" data-tp="name_ph" placeholder="比如：自适应步长 SGD"></div>
       <div><label for="plang" data-t="plang">团队和你说话用的语言</label>
         <select id="plang"><option value="zh">中文</option><option value="en">English</option></select></div>
+      <div><label for="clang" data-t="clang">主要编程语言</label>
+        <select id="clang" aria-describedby="clang-help"><option value="python" selected>Python</option><option value="rust">Rust</option>
+          <option value="cpp">C++</option><option value="julia">Julia</option><option value="r">R</option></select></div>
     </div>
+    <p class="help" id="clang-help" data-t="clang_help">实验代码主要用的语言；团队自己的工具始终用 Python。以后可以在面板的“阵容”页里改。</p>
     <label for="parent" data-t="where">放在哪里</label>
     <div class="row"><input id="parent"><button type="button" id="pick" data-t="pick" hidden>选择…</button></div>
     <label for="idea" data-t="idea">你的想法（可以先空着，以后在面板里写）</label>
     <textarea id="idea" maxlength="20000" data-tp="idea_ph" placeholder="用大白话写：想研究什么、为什么重要、你的直觉是什么。写得越具体，团队越不容易跑偏。"></textarea>
-    <div class="row" style="margin-top:12px"><button class="primary" type="button" id="create" data-t="create">创建项目</button></div>
+    <div class="formfoot"><button class="primary" type="button" id="create" data-t="create">创建项目</button></div>
     <div id="created"></div>
   </section>
 
   <section>
-    <div class="row"><h2 data-t="mine">我的项目</h2><span class="spacer"></span>
+    <div class="sechead"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><h2 data-t="mine">我的项目</h2><span class="spacer"></span>
       <button type="button" id="add" data-t="add">添加已有项目…</button></div>
-    <div class="row" id="add-row" hidden style="margin-top:8px">
+    <div class="row" id="add-row" hidden style="margin-top:12px">
       <input id="add-path" data-tp="add_ph" placeholder="项目文件夹的完整路径"><button type="button" id="add-go" data-t="add_go">添加</button></div>
     <div class="projects" id="projects"></div>
     <div id="proj-note"></div>
@@ -157,7 +225,7 @@
 "use strict";
 const T = {
   zh: {
-    title: "AI 研究团队", lang_btn: "English", newer: "有新版本的 app：", newer_open: "去下载",
+    title: "AI 研究团队", tagline: "从一个想法开始：建一个研究项目，交给 AI 研究团队推进。", lang_btn: "English", newer: "有新版本的 app：", newer_open: "去下载",
     prep_title: "准备工作",
     prep_lead: "这套研究流程要用到下面三样东西。缺哪个，点“安装”：会打开一个窗口，从官方来源安装，你能看到每一步；有需要你同意的地方，会在那个窗口里问你。装完点“重新检查”。",
     all_ready: "✓ 准备就绪", show_checks: "查看详情", checking: "正在检查这台电脑", recheck: "重新检查", checked_at: "检查于 {t}",
@@ -174,7 +242,9 @@ const T = {
     not_on_path_why: "Python 装好了，但新开的终端找不到它。点“修好”会把它加进你的 PATH（只改你自己的用户设置）。",
     opened_terminal: "已打开安装窗口。装完后回来点“重新检查”。", opened_page: "已在浏览器打开官方下载页：{u}",
     new_title: "新建研究项目", new_lead: "每个想法一个文件夹。里面是 AI 研究团队的全部规则和工具，你的研究内容也都放在里面。",
-    name: "项目名字", name_ph: "比如：自适应步长 SGD", plang: "团队和你说话用的语言", where: "放在哪里", pick: "选择…",
+    name: "项目名字", name_ph: "比如：自适应步长 SGD", plang: "团队和你说话用的语言",
+    clang: "主要编程语言", clang_help: "实验代码主要用的语言；团队自己的工具始终用 Python。以后可以在面板的“阵容”页里改。",
+    where: "放在哪里", pick: "选择…",
     idea: "你的想法（可以先空着，以后在面板里写）",
     idea_ph: "用大白话写：想研究什么、为什么重要、你的直觉是什么。写得越具体，团队越不容易跑偏。",
     create: "创建项目", creating: "正在创建",
@@ -191,7 +261,7 @@ const T = {
     guide: "使用说明", issues: "遇到问题", claude_doc: "Claude Code 官方安装说明",
   },
   en: {
-    title: "AI Research Team", lang_btn: "中文", newer: "A newer version of the app is out:", newer_open: "Download",
+    title: "AI Research Team", tagline: "Start from an idea: make a research project and let the AI research team take it forward.", lang_btn: "中文", newer: "A newer version of the app is out:", newer_open: "Download",
     prep_title: "Before you start",
     prep_lead: "The workflow needs the three things below. For a missing one, click \"Install\": a window opens and installs it from its official source, so you can watch every step; anything you must agree to is asked there. Then click \"Check again\".",
     all_ready: "✓ Ready", show_checks: "Details", checking: "Checking this computer", recheck: "Check again", checked_at: "Checked at {t}",
@@ -208,7 +278,9 @@ const T = {
     not_on_path_why: "Python is installed, but a new terminal cannot find it. \"Fix\" adds it to your PATH (your own user settings only).",
     opened_terminal: "The install window is open. Come back and click \"Check again\" when it has finished.", opened_page: "Opened the official download page in your browser: {u}",
     new_title: "New research project", new_lead: "One folder per idea. It holds all the team's rules and tools, and all your research.",
-    name: "Project name", name_ph: "e.g. adaptive step-size SGD", plang: "Language the team speaks with you", where: "Where to put it", pick: "Choose…",
+    name: "Project name", name_ph: "e.g. adaptive step-size SGD", plang: "Language the team speaks with you",
+    clang: "Main coding language", clang_help: "The main language of the experiment code; the team's own tools always use Python. You can change it later on the dashboard's Line-up page.",
+    where: "Where to put it", pick: "Choose…",
     idea: "Your idea (you can leave it empty and write it later in the dashboard)",
     idea_ph: "In plain words: what you want to study, why it matters, what your hunch is. The more concrete, the less the team drifts.",
     create: "Create project", creating: "Creating",
@@ -262,7 +334,7 @@ function translate() {
   document.documentElement.lang = S.lang === "en" ? "en" : "zh-CN";
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   document.querySelectorAll("[data-tp]").forEach((e) => { e.placeholder = t(e.dataset.tp); });
-  $("lang").textContent = t("lang_btn");
+  $("lang-label").textContent = t("lang_btn");
   document.title = `${t("title")} · Easy Auto Research`;
 }
 
@@ -375,7 +447,8 @@ async function create() {
   if (ENV && !py.ok && py.state !== "certs") { note(box, "bad", t("need_python_first")); return; }
   const btn = $("create");
   btn.disabled = true; btn.textContent = t("creating"); btn.classList.add("busy");
-  const r = await api("/api/new", { name: $("name").value, parent: $("parent").value, lang: $("plang").value, idea: $("idea").value });
+  const r = await api("/api/new", { name: $("name").value, parent: $("parent").value, lang: $("plang").value,
+                             code_lang: $("clang").value, idea: $("idea").value });
   btn.disabled = false; btn.textContent = t("create"); btn.classList.remove("busy");
   if (!r.ok) { note(box, "bad", r.error); return; }
   const hasIdea = $("idea").value.trim() !== "";

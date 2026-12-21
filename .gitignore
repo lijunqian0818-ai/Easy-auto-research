@@ -2,6 +2,10 @@
 
 # Python 虚拟环境：新电脑上重新创建
 experiments/.venv/
+# 其他实验代码语言的构建产物和本地库（Rust、C++、R）：同一条命令会重新生成
+experiments/target/
+experiments/build/
+experiments/renv/library/
 __pycache__/
 *.pyc
 
@@ -56,3 +60,6 @@ BOARD.json.bad*
 
 # The desktop app's build output (python app/build.py)
 app/build/
+
+# The Rust version of the desktop app: cargo's build output (cargo build --release in app-rs/)
+app-rs/target/

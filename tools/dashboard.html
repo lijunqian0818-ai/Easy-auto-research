@@ -3,311 +3,559 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title data-t>研究团队面板</title>
 <style>
+  /* One dark theme: near-black layers, hairline borders, quiet greys and a single violet accent used sparingly.
+     Status colours are muted and appear only where they carry meaning. */
   :root {
-    --bg: #f6f5f1; --surface: #ffffff; --surface-2: #f0eee8; --line: #e2dfd6;
-    --text: #1f1e1b; --text-2: #5c5a53; --text-3: #8a877e;
-    --accent: #2f5fb3;
-    --run-bg: #e3ecfb; --run: #1f4f9e;
-    --ok-bg: #e2f1e6; --ok: #1e6b3a;
-    --warn-bg: #fbeed3; --warn: #8a5a00;
-    --bad-bg: #fbe3e0; --bad: #a12a1e;
-    --idle-bg: #eceae4; --idle: #5c5a53;
-    --radius: 10px;
-    --font: -apple-system, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #17171a; --surface: #202024; --surface-2: #29292e; --line: #34343a;
-      --text: #ecebe7; --text-2: #b3b1aa; --text-3: #86847d;
-      --accent: #8fb4f5;
-      --run-bg: #1d2c47; --run: #a9c6f7;
-      --ok-bg: #1a3324; --ok: #8fd3a5;
-      --warn-bg: #3a2f14; --warn: #edc679;
-      --bad-bg: #40201c; --bad: #f2a69c;
-      --idle-bg: #2b2b30; --idle: #b3b1aa;
-    }
+    color-scheme: dark;
+    --bg: #0c0c0e; --side: #0f0f12; --surface: #141417; --surface-2: #1a1a1e; --surface-3: #222227; --inset: #0f0f12;
+    --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .11); --hover: rgba(255, 255, 255, .045);
+    --text: #ececee; --text-2: #a7a7ae; --text-3: #8b8b93;
+    --accent: #a99cff; --accent-btn: #6b5ae6; --accent-btn-hover: #5f4ed9; --accent-soft: rgba(169, 156, 255, .13); --accent-line: rgba(169, 156, 255, .42);
+    --run: #b4aaff; --run-bg: rgba(169, 156, 255, .12);
+    --ok: #8fc4a6; --ok-bg: rgba(143, 196, 166, .10);
+    --warn: #d9b878; --warn-bg: rgba(217, 184, 120, .10); --warn-line: rgba(217, 184, 120, .38);
+    --bad: #e59a91; --bad-bg: rgba(229, 154, 145, .10); --bad-line: rgba(229, 154, 145, .38);
+    --idle: #a7a7ae; --idle-bg: rgba(255, 255, 255, .055);
+    --radius: 14px; --radius-sm: 10px;
+    --shadow: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 10px 30px -18px rgba(0, 0, 0, .9);
+    --font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    --side-w: 236px;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }  /* a class that sets display must not show a hidden element */
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 var(--font); }
-  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
-  h1 { font-size: 20px; margin: 0; font-weight: 650; }
-  h2 { font-size: 13px; margin: 0 0 10px; font-weight: 600; color: var(--text-2); letter-spacing: .02em; }
+  html { background: var(--bg); scrollbar-color: #2b2b31 transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+  ::selection { background: rgba(169, 156, 255, .32); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- frame: a fixed sidebar on the left, the page on the right ---- */
+  .shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+          background: var(--side); border-right: 1px solid var(--line); padding: 18px 0 14px; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 2px 18px 16px; min-width: 0; }
+  .logo { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--accent);
+          background: linear-gradient(160deg, #22202f, #141319); border: 1px solid var(--accent-line);
+          box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 6px 18px -8px rgba(107, 90, 230, .55); }
+  .brandtext { min-width: 0; }
+  .brandname { font-weight: 650; font-size: 14px; letter-spacing: .01em; line-height: 1.3; }
+  .brand .sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav { display: flex; flex-direction: column; gap: 2px; padding: 0 10px; }
+  .navgroup { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3);
+              padding: 14px 10px 6px; }
+  .navgroup:first-child { padding-top: 2px; }
+  .nav button { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 10px; border: 0;
+                border-radius: 9px; background: none; color: var(--text-2); font-weight: 500; text-align: left; white-space: nowrap; }
+  @media (hover: hover) { .nav button:hover { background: var(--hover); color: var(--text); } }  /* no hover left stuck on a touch screen */
+  .nav button[aria-current="page"] { background: rgba(255, 255, 255, .07); color: var(--text);
+                                     box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset; }
+  .nav button[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px;
+                                             border-radius: 0 3px 3px 0; background: var(--accent); }
+  .nav button[aria-current="page"] svg.i { color: var(--accent); }
+  .nav .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .nav .n { font-size: 11.5px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums;
+            padding: 0 7px; border-radius: 999px; background: rgba(255, 255, 255, .05); }
+  .nav .n:empty { display: none; }
+  .nav .dot { margin: 0; }
+  .sidefoot { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line); margin-left: 10px; margin-right: 10px; }
+  .sidefoot button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; background: none;
+                     color: var(--text-2); font-weight: 500; text-align: left; }
+  .sidefoot button:hover { background: var(--hover); color: var(--text); }
+
+  main { min-width: 0; padding: 30px 40px 64px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 24px; margin: 4px 0 22px; }
+  .pagehead .titles { min-width: 0; flex: 1 1 360px; }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .pagesub { margin: 6px 0 0; color: var(--text-2); font-size: 13.5px; max-width: 72ch; }
+  .live { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12.5px; max-width: 46ch; }
+  .live::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
+  .live:empty { display: none; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 620; color: var(--text); letter-spacing: .005em; }
   .sub { color: var(--text-3); font-size: 12.5px; }
   .spacer { flex: 1; }
-  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
-  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 999px;
-          font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--idle-bg); color: var(--idle); }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px;
+            margin-bottom: 16px; box-shadow: var(--shadow); }
+
+  /* ---- status chips: quiet, outlined, colour only where it means something ---- */
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 999px; line-height: 1.6;
+          font-size: 12px; font-weight: 550; white-space: nowrap; background: var(--idle-bg); color: var(--idle);
+          border: 1px solid rgba(255, 255, 255, .05); }
   .chip .ico { font-size: 11px; width: 12px; text-align: center; }
-  .chip.run { background: var(--run-bg); color: var(--run); }
-  .chip.ok { background: var(--ok-bg); color: var(--ok); }
-  .chip.warn { background: var(--warn-bg); color: var(--warn); }
-  .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .chip.run { background: var(--run-bg); color: var(--run); border-color: rgba(169, 156, 255, .18); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(143, 196, 166, .16); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(217, 184, 120, .18); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); border-color: rgba(229, 154, 145, .18); }
   .pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+  /* ---- home: tiles at a glance ---- */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 15px 16px 14px; text-align: left; font: inherit;
+          color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  button.tile { cursor: pointer; font-weight: 400; }
+  button.tile:hover { border-color: var(--line-2); background: #17171b; }
+  .tile .tl { font-size: 12px; color: var(--text-3); font-weight: 550; letter-spacing: .02em; }
+  .tile .tv { font-size: 20px; font-weight: 680; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .tile .ts { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tile .ts .chip { white-space: normal; max-width: 100%; border-radius: 10px; }
+  .tile.attn { border-color: var(--warn-line); box-shadow: 3px 0 0 var(--warn) inset, var(--shadow); }
+  .tile.attn .tv { color: var(--warn); }
+  .tbar { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .07); overflow: hidden; margin: 6px 0 2px; }
+  .tbar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .3s; }
 
   /* things waiting for the user */
-  #todo { border-color: var(--warn); background: var(--warn-bg); }
+  #todo { border-color: var(--warn-line); box-shadow: 3px 0 0 var(--warn) inset, var(--shadow); }
   #todo h2 { color: var(--warn); }
   #todo ul { margin: 0; padding-left: 18px; color: var(--text); }
-  #todo li { margin: 2px 0; }
+  #todo li { margin: 4px 0; }
+  #todo li::marker { color: var(--text-3); }
 
   /* stage stepper */
   .stages { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-  .stage { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface-2); min-width: 0; }
-  .stage .n { font-size: 11.5px; color: var(--text-3); }
-  .stage .name { font-weight: 600; font-size: 13px; margin: 1px 0 6px; overflow-wrap: anywhere; }
-  .stage .gate { font-size: 11.5px; color: var(--text-3); margin-top: 5px; }
-  .stage.active { border-color: var(--run); background: var(--surface); }
-  .stage.gate-wait { border-color: var(--warn); background: var(--surface); }
-  .current { margin: 0 0 12px; color: var(--text-2); }
+  .stage { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 11px; background: var(--surface-2); min-width: 0; }
+  .stage .n { font-size: 11px; color: var(--text-3); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .stage .name { font-weight: 600; font-size: 13px; margin: 2px 0 8px; overflow-wrap: anywhere; line-height: 1.4; }
+  .stage .gate { font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
+  .stage.active { border-color: var(--accent-line); background: linear-gradient(180deg, rgba(169, 156, 255, .07), var(--surface-2)); }
+  .stage.gate-wait { border-color: var(--warn-line); background: linear-gradient(180deg, rgba(217, 184, 120, .06), var(--surface-2)); }
+  .current { margin: 0 0 14px; color: var(--text-2); }
   .current b { color: var(--text); font-weight: 600; }
-  @media (max-width: 860px) { .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* team */
   .team { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
-  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface-2); min-width: 0; }
-  .card.busy { background: var(--surface); border-color: var(--run); }
+  .card { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface-2); min-width: 0;
+          box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset; }
+  .card.busy { border-color: var(--accent-line); }
   .card .top { display: flex; align-items: center; gap: 8px; }
   .card .name { font-weight: 600; }
   .card .role { color: var(--text-3); font-size: 12px; margin-bottom: 6px; }
-  .card .job { font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
-  .card .job + .job { border-top: 1px dashed var(--line); padding-top: 6px; }
+  .card .job { font-size: 13px; margin-top: 8px; overflow-wrap: anywhere; }
+  .card .job + .job { border-top: 1px dashed var(--line-2); padding-top: 8px; }
   .meta { color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
   code, .path { font-family: var(--mono); font-size: 12px; }
+  code { color: #cfcfd6; }
 
   /* log + files */
-  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
-  .cols section { margin-bottom: 14px; }
-  @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+  .cols section { margin-bottom: 16px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-weight: 600; color: var(--text-3); font-size: 12px; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
-  td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  th { text-align: left; font-weight: 550; color: var(--text-3); font-size: 12px; padding: 4px 10px 8px 0; border-bottom: 1px solid var(--line-2); }
+  td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  tbody tr:hover td { background: rgba(255, 255, 255, .018); }
   tr:last-child td { border-bottom: 0; }
   td.t, td.d { white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .tablewrap { overflow-x: auto; }
   details summary { cursor: pointer; }
+  details summary::marker { color: var(--text-3); }
   details p { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; white-space: pre-wrap; }
   .files { list-style: none; margin: 0; padding: 0; }
-  .files li { display: flex; gap: 10px; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .files li { display: flex; gap: 10px; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); }
   .files li:last-child { border-bottom: 0; }
   .files .path { overflow-wrap: anywhere; }
   .files .when { color: var(--text-3); font-size: 12px; white-space: nowrap; }
   .empty { color: var(--text-3); padding: 6px 0; }
 
   /* idea editor */
-  .ideabar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
-  textarea { width: 100%; min-height: 380px; resize: vertical; padding: 12px 14px; border-radius: 8px;
-             border: 1px solid var(--line); background: var(--bg); color: var(--text);
-             font: 14px/1.65 var(--font); tab-size: 2; }
+  .ideabar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+  textarea { width: 100%; min-height: 420px; resize: vertical; padding: 14px 16px; border-radius: var(--radius-sm);
+             border: 1px solid var(--line-2); background: var(--inset); color: var(--text);
+             font: 14px/1.7 var(--font); tab-size: 2; }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 7px; border: 1px solid var(--line);
-           background: var(--surface-2); color: var(--text); cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  @media (prefers-color-scheme: dark) { button.primary { color: #10131a; } }
-  button:disabled { opacity: .45; cursor: default; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #conflict { display: none; margin-bottom: 8px; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--text);
-              border: 1px solid var(--warn); }
-  #conflict .act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .subtabs { display: flex; gap: 2px; flex-wrap: wrap; }
-  .subtabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: none;
-                    padding: 4px 10px; color: var(--text-2); font-size: 13px; }
-  .subtabs button:hover { background: var(--surface-2); }
-  .subtabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 5px; vertical-align: middle; }
-  pre.doc { margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
-            font: 13.5px/1.6 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 560px; overflow: auto; }
+  textarea[readonly] { color: var(--text-2); }
+  button { font: inherit; font-weight: 550; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line-2);
+           background: var(--surface-3); color: var(--text); cursor: pointer; transition: background .12s, border-color .12s; }
+  button:hover { background: #2a2a30; }
+  button.primary { background: var(--accent-btn); border-color: rgba(255, 255, 255, .12); color: #fff;
+                   box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset; }
+  button.primary:hover { background: var(--accent-btn-hover); }
+  button:disabled { opacity: .42; cursor: default; }
+  button:disabled:hover { background: var(--surface-3); }
+  button.primary:disabled:hover { background: var(--accent-btn); }
+  #conflict { display: none; margin-bottom: 10px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--text);
+              border: 1px solid var(--warn-line); }
+  #conflict .act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .subtabs { display: flex; gap: 2px; flex-wrap: wrap; padding: 3px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); }
+  .subtabs button { border: 0; border-radius: 7px; background: none; padding: 5px 12px; color: var(--text-2); font-size: 13px; font-weight: 500; }
+  .subtabs button:hover { background: var(--hover); color: var(--text); }
+  .subtabs button[aria-selected="true"] { color: var(--text); background: var(--surface-3); box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: middle; flex: none; }
+  pre.doc { margin: 0; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--inset); color: var(--text);
+            font: 13.5px/1.65 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 600px; overflow: auto; }
   pre.doc.emptydoc { color: var(--text-3); }
-  #peek { margin-top: 8px; }
+  #peek { margin-top: 10px; }
   #peek pre.doc { max-height: 320px; background: var(--surface-2); }
-  #refinednote, #draftnote { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--run-bg); color: var(--text); max-width: none; }
-  #draftnote { background: var(--surface-2); }
+  #refinednote, #draftnote { margin: 0 0 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--accent-soft);
+                             border: 1px solid rgba(169, 156, 255, .2); color: var(--text); max-width: none; }
+  #draftnote { background: var(--surface-2); border-color: var(--line); }
   .files .path button.linkish, button.linkish { border: 0; padding: 0; background: none; font: inherit; font-weight: 400; color: var(--accent);
                     text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-  button.linkish:hover { text-decoration: underline; }
-  #viewer { width: min(980px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
-            background: var(--surface); color: var(--text); }
-  #viewer::backdrop { background: rgba(0, 0, 0, .35); }
-  #viewer .head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
-  #viewer .body { padding: 12px 14px; overflow: auto; max-height: calc(88vh - 60px); }
+  button.linkish:hover { text-decoration: underline; background: none; }
+  #viewer { width: min(980px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--line-2); border-radius: var(--radius);
+            background: var(--surface); color: var(--text); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .9); }
+  #viewer::backdrop { background: rgba(0, 0, 0, .62); }
+  #viewer .head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  #viewer .body { padding: 14px 16px; overflow: auto; max-height: calc(88vh - 62px); }
   #viewer pre.doc { max-height: none; }
-  #viewer img { max-width: 100%; height: auto; display: block; margin: 0 auto; background: #fff; }
-  #offline { display: none; padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--text); margin-bottom: 14px; }
+  #viewer img { max-width: 100%; height: auto; display: block; margin: 0 auto; background: #fff; border-radius: 6px; }
+  #offline { display: none; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--bad-bg); color: var(--text);
+             border: 1px solid var(--bad-line); margin-bottom: 16px; }
 
   /* first-run checklist */
-  .checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 6px 18px; }
-  .checks li { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; padding: 4px 0; min-width: 0; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 8px 20px; }
+  .checks li { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; padding: 4px 0; min-width: 0; }
   .checks .fix { grid-column: 2; color: var(--text-2); font-size: 12.5px; }
   .checks .what b { font-weight: 600; }
+  .checks .fix button, .checks li > button { grid-column: 2; justify-self: start; }
 
-  /* pages */
-  .tabs { display: flex; gap: 2px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
-  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 7px 7px 0 0; background: none;
-                 padding: 8px 16px; margin-bottom: -1px; color: var(--text-2); white-space: nowrap; }
-  .tabs button:hover { background: var(--surface-2); }
-  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-  .tabs .n { font-weight: 400; color: var(--text-3); font-size: 12px; margin-left: 4px; }
-  .help { margin: -4px 0 12px; color: var(--text-2); font-size: 13px; max-width: 78ch; }
+  .help { margin: -4px 0 14px; color: var(--text-2); font-size: 13px; max-width: 80ch; }
   .help.warn { color: var(--warn); }
-  .secbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+  .secbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
   .secbar h2 { margin: 0; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; }
-  #lang { align-self: center; }
-  .card.on { background: var(--surface); border-color: var(--accent); }
-  .card.dim .name, .card.dim .role, .card.dim .meta, .card.dim .note { opacity: .62; }
+  .card.on { border-color: var(--accent-line); background: linear-gradient(180deg, rgba(169, 156, 255, .06), var(--surface-2) 70%); }
+  /* dim the name only: see-through small text on a dark card would fall below 4.5:1 contrast */
+  .card.dim .name { opacity: .6; }
+  .card.dim .note { color: var(--text-3); }
   .card .note { color: var(--text-2); font-size: 12.5px; margin-top: 6px; overflow-wrap: anywhere; }
-  .card .act { margin-top: 10px; }
-  button.small { padding: 3px 10px; font-size: 12.5px; }
+  .card .act { margin-top: 12px; }
+  button.small { padding: 3px 11px; font-size: 12.5px; border-radius: 7px; }
+  button.go { background: none; border-color: var(--line-2); color: var(--text-2); }
+  button.go:hover { color: var(--text); background: var(--hover); }
   .opts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
-  .opts select { font: inherit; max-width: 190px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--line);
-                 background: var(--bg); color: var(--text); }
+  .opts select { font: inherit; max-width: 190px; padding: 3px 6px; border-radius: 7px; border: 1px solid var(--line-2);
+                 background: var(--inset); color: var(--text); }
 
-  .switch { flex: none; position: relative; width: 38px; height: 22px; padding: 0; border-radius: 999px;
-            background: var(--idle-bg); border: 1px solid var(--line); }
-  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-                   background: var(--text-3); transition: transform .15s; }
-  .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
-  .switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--surface); }
-  @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+  .switch { flex: none; position: relative; width: 36px; height: 21px; padding: 0; border-radius: 999px;
+            background: rgba(255, 255, 255, .09); border: 1px solid var(--line-2); }
+  .switch:hover { background: rgba(255, 255, 255, .13); }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%;
+                   background: #8b8b93; transition: transform .15s; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+  .switch[aria-checked="true"] { background: var(--accent-btn); border-color: rgba(255, 255, 255, .14); }
+  .switch[aria-checked="true"]::after { transform: translateX(15px); background: #fff; }
 
   /* equipment */
-  .mono { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
-          color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .02em; }
+  .mono { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px;
+          color: var(--text-2); font-weight: 650; font-size: 12.5px; letter-spacing: .03em;
+          background: linear-gradient(160deg, #26262c, #1b1b20); border: 1px solid var(--line-2); box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset; }
   .slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-  @media (max-width: 860px) { .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .slot { position: relative; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-          gap: 6px; padding: 10px 6px 8px; border: 1px dashed var(--line); border-radius: 8px; text-align: center;
+  .slot { position: relative; min-height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 6px; padding: 10px 6px 8px; border: 1px dashed var(--line-2); border-radius: var(--radius-sm); text-align: center;
           font-size: 12px; color: var(--text-3); min-width: 0; }
-  .slot.full { border-style: solid; background: var(--surface-2); color: var(--text); cursor: grab; }
+  .slot.full { border-style: solid; border-color: var(--line); background: var(--surface-2); color: var(--text); cursor: grab; }
   .slot .nm { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
-  .slot .x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; line-height: 1;
+  .slot .x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; padding: 0; line-height: 1;
              border: 0; background: none; color: var(--text-3); border-radius: 5px; }
   .slot .x:hover { background: var(--bad-bg); color: var(--bad); }
   .dropzone.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
-  .skill { display: flex; gap: 10px; cursor: grab; }
+  .skill { display: flex; gap: 12px; cursor: grab; }
   .skill .body { min-width: 0; flex: 1; }
-  .skill .desc { color: var(--text-2); font-size: 12.5px; margin-top: 3px; overflow-wrap: anywhere;
+  .skill .desc { color: var(--text-2); font-size: 12.5px; margin-top: 4px; overflow-wrap: anywhere;
                  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .tag { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--idle-bg); color: var(--text-2); font-size: 11.5px; }
-  .tag.flow { background: var(--run-bg); color: var(--run); }
-  .tag.warn { background: var(--warn-bg); color: var(--warn); }
-  input[type="search"] { font: inherit; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line);
-                         background: var(--bg); color: var(--text); min-width: 220px; }
+  .tag { display: inline-block; padding: 0 7px; border-radius: 5px; background: rgba(255, 255, 255, .05); color: var(--text-2);
+         font-size: 11.5px; border: 1px solid var(--line); }
+  .tag.flow { background: var(--accent-soft); color: var(--accent); border-color: rgba(169, 156, 255, .18); }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(217, 184, 120, .18); }
+  input[type="search"] { font: inherit; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line-2);
+                         background: var(--inset); color: var(--text); min-width: 220px; }
   input[type="search"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input::placeholder, textarea::placeholder { color: var(--text-3); }
   .filters { display: flex; gap: 4px; flex-wrap: wrap; }
-  .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .filters button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text); }
 
   /* save points */
   .runs { display: grid; gap: 8px; }
-  .runs > .run { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--surface-2); min-width: 0; }
-  .runs > .run.attn { border-color: var(--warn); background: var(--surface); }
+  .runs > .run { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px; background: var(--surface-2); min-width: 0; }
+  .runs > .run.attn { border-color: var(--warn-line); }
   .run .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .run .name { font-weight: 600; overflow-wrap: anywhere; }
-  .bar { height: 6px; border-radius: 3px; background: var(--idle-bg); margin: 7px 0 5px; overflow: hidden; }
-  .bar i { display: block; height: 100%; background: var(--accent); }
-  .run .cmd { margin-top: 5px; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+  .bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .07); margin: 8px 0 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #6c6c75; }
+  .run.live .bar i { background: var(--accent); }
+  .run .cmd { margin-top: 6px; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
   td .cmdline { user-select: all; overflow-wrap: anywhere; }
   #savelabel { min-width: 240px; }
 
   /* results board */
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .muted { color: var(--text-3); font-size: 12.5px; overflow-wrap: anywhere; }
-  .headline { font-size: 19px; font-weight: 650; line-height: 1.45; margin: 0 0 12px; overflow-wrap: anywhere; }
-  .vrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 4px 0; }
-  .vrow .lbl { color: var(--text-2); font-size: 13px; min-width: 4.5em; }
+  .headline { font-size: 19px; font-weight: 650; line-height: 1.45; margin: 0 0 14px; overflow-wrap: anywhere; letter-spacing: -.005em; }
+  .vrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0; }
+  .vrow .lbl { color: var(--text-3); font-size: 13px; min-width: 4.5em; }
   .vrow .why { flex: 1 1 260px; overflow-wrap: anywhere; }
-  .nextline { margin-top: 12px; overflow-wrap: anywhere; }
-  .needs { margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: var(--warn-bg); border: 1px solid var(--warn); overflow-wrap: anywhere; }
+  .nextline { margin-top: 14px; overflow-wrap: anywhere; }
+  .needs { margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--warn-bg); border: 1px solid var(--warn-line); overflow-wrap: anywhere; }
   ol.story { list-style: none; margin: 0 0 14px; padding: 0; }
-  ol.story li { position: relative; padding: 1px 0 14px 32px; min-height: 22px; overflow-wrap: anywhere; }
-  ol.story li::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; background: var(--line); }
+  ol.story li { position: relative; padding: 1px 0 16px 34px; min-height: 22px; overflow-wrap: anywhere; }
+  ol.story li::before { content: ""; position: absolute; left: 10px; top: 25px; bottom: 3px; width: 1px; background: var(--line-2); }
   ol.story li:last-child { padding-bottom: 0; }
   ol.story li:last-child::before { display: none; }
   ol.story .mark { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-                   font-size: 12px; background: var(--idle-bg); color: var(--idle); }
+                   font-size: 11.5px; background: var(--surface-3); color: var(--text-3); border: 1px solid var(--line-2); }
   ol.story .num { color: var(--text-3); margin-right: 6px; font-variant-numeric: tabular-nums; }
-  ol.story li.done .mark { background: var(--ok-bg); color: var(--ok); }
-  ol.story li.now .mark { background: var(--run); color: var(--surface); }
+  ol.story li.done .mark { background: var(--ok-bg); color: var(--ok); border-color: rgba(143, 196, 166, .2); }
+  ol.story li.now .mark { background: var(--accent-btn); color: #fff; border-color: transparent; }
   ol.story li.now .txt { font-weight: 600; }
   ol.story li.dropped .txt { text-decoration: line-through; color: var(--text-3); }
-  .minor { font-size: 12.5px; font-weight: 600; color: var(--text-2); margin: 4px 0 8px; }
-  .stagehead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 16px 0 6px; }
+  .minor { font-size: 12.5px; font-weight: 600; color: var(--text-2); margin: 4px 0 10px; }
+  .stagehead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 18px 0 8px; }
   .stagehead:first-child { margin-top: 0; }
   .stagehead b { font-weight: 600; overflow-wrap: anywhere; }
   .filelist { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12.5px; min-width: 0; }
   .filelist .path, .filelist .linkish { font-family: var(--mono); font-size: 12px; }
-  .risk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .risk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .risk:last-child { border-bottom: 0; }
   .risk .plan { grid-column: 2; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
   .risk .txt { overflow-wrap: anywhere; }
-  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .strip .hl { font-weight: 600; flex: 1 1 260px; overflow-wrap: anywhere; }
   ul.plain { margin: 0 0 10px; padding-left: 18px; }
-  ul.plain li { margin: 2px 0; overflow-wrap: anywhere; }
+  ul.plain li { margin: 3px 0; overflow-wrap: anywhere; }
   table.num td.n, table.num th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  table.num tr.sum td { font-weight: 600; border-top: 1px solid var(--line); }
+  table.num tr.sum td { font-weight: 600; border-top: 1px solid var(--line-2); }
   #bdead > summary { font-weight: 600; color: var(--text-2); font-size: 13px; }
   #bdead .grid { margin-top: 10px; }
-  .tabs .dot { margin-left: 6px; }
   .card ul.reasons, .card ul.loskills { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
   .card ul.loskills li, .card ul.reasons li { margin: 2px 0; overflow-wrap: anywhere; }
   .card details { margin-top: 8px; font-size: 12.5px; }
 
   /* notifications */
-  .srow { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .srow { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .srow:last-child { border-bottom: 0; }
   .srow .switch { margin-top: 1px; }
   .srow .what { min-width: 0; flex: 1; }
   .srow .what .meta { display: block; }
-  .field, .opts select.field { font: inherit; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg);
+  .field, .opts select.field { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--inset);
            color: var(--text); min-width: 0; max-width: 100%; }
   .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  select.field { padding: 4px 6px; }
-  .fieldrow { display: grid; gap: 4px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+  select.field { padding: 5px 8px; }
+  .fieldrow { display: grid; gap: 4px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
   .pw { display: flex; gap: 6px; min-width: 0; }
   .pw .field { flex: 1; width: 100%; font-family: var(--mono); font-size: 12.5px; }
   ol.steps { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; color: var(--text-2); }
-  ol.steps li { margin: 2px 0; overflow-wrap: anywhere; }
+  ol.steps li { margin: 3px 0; overflow-wrap: anywhere; }
+  ol.steps li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
   .card.chan { display: flex; flex-direction: column; }
   .card.chan .act { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
+  .nick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 14px; }
   .nick .field { flex: 1 1 200px; max-width: 320px; }
   #testresult { list-style: none; margin: 10px 0 0; padding: 0; }
   #testresult li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 3px 0; overflow-wrap: anywhere; }
 
-  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 8px 16px; border-radius: 8px;
-           background: var(--text); color: var(--bg); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
-  #toast.show { opacity: 1; }
-  #toast.bad { background: var(--bad); color: #fff; }
+  /* the main coding language of the experiments */
+  .langpick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .langpick select { min-width: 170px; font-weight: 550; }
+
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(6px); padding: 9px 16px; border-radius: 10px;
+           background: var(--surface-3); color: var(--text); border: 1px solid var(--line-2); font-size: 13px; opacity: 0; pointer-events: none;
+           transition: opacity .2s, transform .2s; max-width: 90vw; box-shadow: 0 16px 40px -12px rgba(0, 0, 0, .9); z-index: 20; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #toast.bad { background: #2a1a19; border-color: var(--bad-line); color: #f4d2cd; }
+
+  /* ---- medium widths: the sidebar becomes an icon rail ---- */
+  @media (max-width: 1280px) {
+    .stages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1000px) {
+    :root { --side-w: 68px; }
+    .side { padding-top: 14px; align-items: stretch; }
+    .brand { justify-content: center; padding: 2px 0 12px; }
+    .brandtext, .navgroup, .nav .n { display: none; }
+    .nav { padding: 0 10px; }
+    .navgroup + button { margin-top: 0; }
+    .nav .sep { display: block; height: 1px; margin: 8px 6px; background: var(--line); }
+    .nav button { justify-content: center; padding: 10px 0; }
+    .nav button[aria-current="page"]::before { left: -10px; }
+    .nav .lbl, .sidefoot .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .nav .dot { position: absolute; top: 7px; right: 11px; }
+    .sidefoot { margin: auto 8px 0; padding: 10px 0 0; }
+    .sidefoot button { justify-content: center; padding: 9px 0; }
+    main { padding: 24px 26px 56px; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .nav .sep { display: none; }
+
+  /* ---- narrow: a bar across the top ---- */
+  @media (max-width: 640px) {
+    .shell { display: block; }
+    .side { position: sticky; top: 0; z-index: 10; height: auto; overflow: visible; flex-direction: row; flex-wrap: wrap; align-items: center;
+            gap: 0; padding: 8px 10px 0; border-right: 0; border-bottom: 1px solid var(--line);
+            background: rgba(15, 15, 18, .94); backdrop-filter: blur(10px); }
+    .brand { order: 1; flex: 1; justify-content: flex-start; padding: 0 4px 8px; }
+    .brandtext { display: block; }
+    .brand .sub { display: none; }
+    .logo { width: 28px; height: 28px; border-radius: 8px; }
+    .sidefoot { order: 2; margin: 0 0 8px; padding: 0; border: 0; }
+    .sidefoot button { padding: 6px 10px; }
+    .nav { order: 3; flex: 1 0 100%; flex-direction: row; gap: 2px; overflow-x: auto; padding: 0 0 6px; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav .sep { display: none; }
+    .nav button { width: auto; flex: none; padding: 7px 11px; gap: 7px; }
+    .nav .lbl { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+    .nav svg.i { width: 16px; height: 16px; }
+    .nav button[aria-current="page"]::before { left: 10px; right: 10px; top: auto; bottom: -6px; width: auto; height: 2px; border-radius: 2px; }
+    .nav .dot { position: static; }
+    main { padding: 18px 14px 48px; }
+    h1 { font-size: 22px; }
+    section { padding: 15px 14px; border-radius: 12px; }
+    .tiles { gap: 8px; }
+    .tile { padding: 12px; }
+    .tile .tv { font-size: 17px; }
+    .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    input[type="search"], #savelabel { min-width: 0; width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pulse { animation: none; }
+    .switch::after, .tbar i, #toast, button { transition: none; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1 data-t>研究团队面板</h1>
-    <span class="sub" id="project"></span>
-    <span class="spacer"></span>
-    <span class="sub" id="tracking"></span>
-    <button class="small" id="lang"></button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5.5h4V20"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><path d="M3.5 3.5v17h17"/><path d="m7.5 14.5 3.5-4 3 2.5 5-6.5"/></symbol>
+  <symbol id="i-idea" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r=".9"/><circle cx="4.75" cy="12" r=".9"/><circle cx="4.75" cy="17.5" r=".9"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".8"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></symbol>
+  <symbol id="i-saves" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+  <symbol id="i-notify" viewBox="0 0 24 24"><path d="M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15 6 8.5"/><path d="M10.3 20.5a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5M12 3.5C9.7 5.9 8.6 8.7 8.6 12s1.1 6.1 3.4 8.5"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v5.8L5.2 18a1.9 1.9 0 0 0 1.6 2.9h10.4a1.9 1.9 0 0 0 1.6-2.9l-5.3-8.7V3.5"/><path d="M7.6 14.5h8.8"/></symbol>
+</svg>
+<div class="shell">
+<aside class="side">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></span>
+    <div class="brandtext"><div class="brandname" data-t>研究团队面板</div><span class="sub" id="project"></span></div>
+  </div>
+  <nav class="nav" data-t-label="面板页面">
+    <div class="navgroup" data-t>研究</div>
+    <button data-tab="home" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span class="lbl" data-t>主页</span></button>
+    <button data-tab="board"><svg class="i" aria-hidden="true"><use href="#i-board"/></svg><span class="lbl" data-t>成果</span><i class="dot" id="dot-board" hidden></i></button>
+    <button data-tab="idea"><svg class="i" aria-hidden="true"><use href="#i-idea"/></svg><span class="lbl" data-t>我的想法</span><i class="dot" id="dot-idea" hidden></i></button>
+    <button data-tab="activity"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="lbl" data-t>任务记录</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <div class="navgroup" data-t>设置</div>
+    <button data-tab="team"><svg class="i" aria-hidden="true"><use href="#i-team"/></svg><span class="lbl" data-t>阵容</span></button>
+    <button data-tab="gear"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span class="lbl" data-t>装备</span><span class="n" id="gearcount"></span></button>
+    <button data-tab="devices"><svg class="i" aria-hidden="true"><use href="#i-devices"/></svg><span class="lbl" data-t>设备</span><span class="n" id="devcount"></span></button>
+    <button data-tab="saves"><svg class="i" aria-hidden="true"><use href="#i-saves"/></svg><span class="lbl" data-t>存档</span><span class="n" id="savecount"></span></button>
+    <button data-tab="notify"><svg class="i" aria-hidden="true"><use href="#i-notify"/></svg><span class="lbl" data-t>通知</span></button>
+  </nav>
+  <div class="sidefoot">
+    <button id="lang"><svg class="i" aria-hidden="true"><use href="#i-lang"/></svg><span class="lbl" id="langlabel"></span></button>
+  </div>
+</aside>
+
+<main id="main">
+<div class="wrap">
+  <header class="pagehead">
+    <div class="titles"><h1 id="pagetitle"></h1><p class="pagesub" id="pagesub"></p></div>
+    <span class="live" id="tracking"></span>
   </header>
 
-  <div id="offline"><span id="offlinedown" data-t>面板服务没有响应。请重新运行 <code>python tools/dashboard.py</code>（或双击"启动面板.bat"）。</span><span id="offlineerr"></span></div>
+  <div id="offline" role="alert"><span id="offlinedown" data-t>面板服务没有响应。请重新运行 <code>python tools/dashboard.py</code>（或双击"启动面板.bat"）。</span><span id="offlineerr"></span></div>
 
-  <nav class="tabs" role="tablist" data-t-label="面板页面">
-    <button role="tab" data-tab="overview" aria-selected="true" data-t>总览</button>
-    <button role="tab" data-tab="board" aria-selected="false"><span data-t>成果</span><i class="dot" id="dot-board" hidden></i></button>
-    <button role="tab" data-tab="team" aria-selected="false" data-t>阵容</button>
-    <button role="tab" data-tab="gear" aria-selected="false"><span data-t>装备</span><span class="n" id="gearcount"></span></button>
-    <button role="tab" data-tab="saves" aria-selected="false"><span data-t>存档</span><span class="n" id="savecount"></span></button>
-    <button role="tab" data-tab="devices" aria-selected="false"><span data-t>设备</span><span class="n" id="devcount"></span></button>
-    <button role="tab" data-tab="notify" aria-selected="false" data-t>通知</button>
-  </nav>
+  <div id="page-home">
+    <div class="tiles">
+      <button class="tile" data-act="go" data-id="board"><span class="tl" data-t>当前阶段</span><span class="tv" id="tv-stage">—</span><span class="ts" id="ts-stage"></span></button>
+      <div class="tile"><span class="tl" data-t>完成的阶段</span><span class="tv" id="tv-done">—</span><span class="tbar"><i id="tb-done"></i></span><span class="ts" id="ts-done"></span></div>
+      <div class="tile" id="tile-todo"><span class="tl" data-t>等你处理</span><span class="tv" id="tv-todo">0</span><span class="ts" id="ts-todo"></span></div>
+      <button class="tile" data-act="go" data-id="activity"><span class="tl" data-t>团队</span><span class="tv" id="tv-team">—</span><span class="ts" id="ts-team"></span></button>
+    </div>
+    <section id="ready" hidden>
+      <div class="secbar"><h2 data-t>开始之前</h2><span class="sub" id="readysum"></span></div>
+      <ul class="checks" id="readylist"></ul>
+    </section>
+    <section id="todo" hidden>
+      <h2 data-t>需要你处理</h2>
+      <ul id="todolist"></ul>
+    </section>
+    <section id="boardstrip" hidden>
+      <h2 data-t>现在的结论</h2>
+      <div class="strip"><span class="hl" id="striphl"></span><span id="stripchip"></span>
+        <button class="small go" data-act="goboard" data-t>看完整成果 →</button></div>
+    </section>
+    <section>
+      <h2 data-t>研究进度</h2>
+      <p class="current" id="current"></p>
+      <div class="stages" id="stages"></div>
+    </section>
+    <section>
+      <div class="secbar"><h2 data-t>团队成员</h2><span class="spacer"></span>
+        <button class="small go" data-act="go" data-id="activity" data-t>看任务记录 →</button></div>
+      <div class="team" id="team"></div>
+    </section>
+  </div>
+
+  <div id="page-activity" hidden>
+    <div class="cols">
+      <section>
+        <h2 data-t>任务记录（最近 30 条）</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th data-t>开始</th><th data-t>成员</th><th data-t>任务</th><th data-t>状态</th><th data-t>用时</th></tr></thead>
+            <tbody id="log"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="logempty" hidden data-t>还没有任务记录。团队开始工作后，这里会列出每个子 agent、ARS 和外部审稿人的任务。</div>
+      </section>
+      <section>
+        <h2 data-t>最近改动的文件</h2>
+        <ul class="files" id="files"></ul>
+      </section>
+    </div>
+  </div>
+
+  <div id="page-idea" hidden>
+  <section id="ideacard">
+    <div class="ideabar">
+      <div class="subtabs" role="tablist" data-t-label="想法的三个版本">
+        <button role="tab" data-brief="idea" aria-selected="true"><span data-t>我的原话</span></button>
+        <button role="tab" data-brief="question" aria-selected="false"><span data-t>组长整理的研究问题</span><i class="dot" id="dot-question" hidden></i></button>
+        <button role="tab" data-brief="target" aria-selected="false"><span data-t>目标结果</span><i class="dot" id="dot-target" hidden></i></button>
+      </div>
+      <span class="spacer"></span>
+      <span class="sub" id="ideastate"></span>
+      <span id="ideatools"><button id="reload" data-t>放弃修改</button>
+      <button class="primary" id="save" data-t>保存 (Ctrl+S)</button></span>
+    </div>
+    <div id="brief-idea">
+      <p class="help" id="refinednote" hidden><span data-t>组长已经把你的想法整理成了研究问题（比这里的原话新），在第二个标签“组长整理的研究问题”里。这里仍然是你自己的原话。</span>
+        <button class="small" id="gorefined" data-t>去看看</button></p>
+      <p class="help" id="draftnote" hidden><span id="draftmsg"></span>
+        <button class="small" id="restoreDraft" data-t>找回我的草稿</button> <button class="small" id="dropDraft" data-t>不要了</button></p>
+      <div id="conflict" role="alert">
+        <div id="conflictmsg"></div>
+        <div class="act"><button id="peekDisk" data-t>看看新版本</button><button id="takeDisk" data-t>换成新版本</button><button id="keepMine" data-t>保留我的并覆盖</button></div>
+      </div>
+      <div class="sub" style="margin-bottom:6px"><span class="path">00_idea/idea.md</span></div>
+      <textarea id="idea" spellcheck="false" autocomplete="off" readonly data-t-label="idea.md 的内容"></textarea>
+      <div id="peek" hidden><div class="sub" data-t>磁盘上的新版本（只读，你的修改还在上面的框里）：</div><pre class="doc" id="peektext"></pre></div>
+      <p class="sub" style="margin:10px 0 0" data-t>保存后直接写入文件，团队下次读取时就是新内容。研究已经开始后再改想法，请在 Claude 里说一声"我改了 idea"，否则已完成的阶段不会自动重做。</p>
+    </div>
+    <div id="brief-question" hidden>
+      <div class="secbar"><span class="path">00_idea/research_question.md</span><span class="spacer"></span><span class="sub" id="when-question"></span></div>
+      <p class="help" data-t>组长根据你的原话整理出的研究问题、核心假设和预期贡献。这里只能看；想改，直接在 Claude 里告诉组长。</p>
+      <pre class="doc" id="text-question"></pre>
+    </div>
+    <div id="brief-target" hidden>
+      <div class="secbar"><span class="path">00_idea/target_paper.md</span><span class="spacer"></span><span class="sub" id="when-target"></span></div>
+      <p class="help" data-t>论文想得出的每一条结论、对应的图表、要多强的证据才算成立。这里只能看；想改，直接在 Claude 里告诉组长。</p>
+      <pre class="doc" id="text-target"></pre>
+    </div>
+  </section>
+  </div>
 
   <div id="page-board" hidden>
     <p class="muted" id="bnote" hidden></p>
@@ -385,6 +633,11 @@
       <p class="help warn" id="switchnote" hidden></p>
       <div class="grid" id="leads"></div>
     </section>
+    <section id="codesec">
+      <div class="secbar"><h2 data-t>主要编程语言</h2><span class="spacer"></span>
+        <span class="langpick"><select class="field" id="codelang" data-t-label="主要编程语言"></select></span></div>
+      <p class="help" style="margin-bottom:0" data-t>团队用这种语言写这个项目的实验代码（experiments/src）。工作流自己的工具（tools/ 里的脚本）一直是 Python，不受影响。改动在组长下一次开工时生效。</p>
+    </section>
     <section>
       <h2 data-t>外部审稿人</h2>
       <p class="help" id="indep"></p>
@@ -456,90 +709,9 @@
       <div class="grid" id="devs"></div>
     </section>
   </div>
-
-  <div id="page-overview">
-  <section id="ready" hidden>
-    <div class="secbar"><h2 data-t>开始之前</h2><span class="sub" id="readysum"></span></div>
-    <ul class="checks" id="readylist"></ul>
-  </section>
-  <section id="todo" hidden>
-    <h2 data-t>需要你处理</h2>
-    <ul id="todolist"></ul>
-  </section>
-  <section id="boardstrip" hidden>
-    <h2 data-t>现在的结论</h2>
-    <div class="strip"><span class="hl" id="striphl"></span><span id="stripchip"></span>
-      <button class="small" data-act="goboard" data-t>看完整成果 →</button></div>
-  </section>
-
-  <section>
-    <h2 data-t>研究进度</h2>
-    <p class="current" id="current"></p>
-    <div class="stages" id="stages"></div>
-  </section>
-
-  <section>
-    <h2 data-t>团队成员</h2>
-    <div class="team" id="team"></div>
-  </section>
-
-  <div class="cols">
-    <section>
-      <h2 data-t>任务记录（最近 30 条）</h2>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th data-t>开始</th><th data-t>成员</th><th data-t>任务</th><th data-t>状态</th><th data-t>用时</th></tr></thead>
-          <tbody id="log"></tbody>
-        </table>
-      </div>
-      <div class="empty" id="logempty" hidden data-t>还没有任务记录。团队开始工作后，这里会列出每个子 agent、ARS 和外部审稿人的任务。</div>
-    </section>
-    <section>
-      <h2 data-t>最近改动的文件</h2>
-      <ul class="files" id="files"></ul>
-    </section>
-  </div>
-
-  <section id="ideacard">
-    <div class="ideabar">
-      <h2 style="margin:0" data-t>我的想法</h2>
-      <div class="subtabs" role="tablist" data-t-label="想法的三个版本">
-        <button role="tab" data-brief="idea" aria-selected="true"><span data-t>我的原话</span></button>
-        <button role="tab" data-brief="question" aria-selected="false"><span data-t>组长整理的研究问题</span><i class="dot" id="dot-question" hidden></i></button>
-        <button role="tab" data-brief="target" aria-selected="false"><span data-t>目标结果</span><i class="dot" id="dot-target" hidden></i></button>
-      </div>
-      <span class="spacer"></span>
-      <span class="sub" id="ideastate"></span>
-      <span id="ideatools"><button id="reload" data-t>放弃修改</button>
-      <button class="primary" id="save" data-t>保存 (Ctrl+S)</button></span>
-    </div>
-    <div id="brief-idea">
-      <p class="help" id="refinednote" hidden><span data-t>组长已经把你的想法整理成了研究问题（比这里的原话新），在第二个标签“组长整理的研究问题”里。这里仍然是你自己的原话。</span>
-        <button class="small" id="gorefined" data-t>去看看</button></p>
-      <p class="help" id="draftnote" hidden><span id="draftmsg"></span>
-        <button class="small" id="restoreDraft" data-t>找回我的草稿</button> <button class="small" id="dropDraft" data-t>不要了</button></p>
-      <div id="conflict" role="alert">
-        <div id="conflictmsg"></div>
-        <div class="act"><button id="peekDisk" data-t>看看新版本</button><button id="takeDisk" data-t>换成新版本</button><button id="keepMine" data-t>保留我的并覆盖</button></div>
-      </div>
-      <div class="sub" style="margin-bottom:6px"><span class="path">00_idea/idea.md</span></div>
-      <textarea id="idea" spellcheck="false" autocomplete="off" readonly data-t-label="idea.md 的内容"></textarea>
-      <div id="peek" hidden><div class="sub" data-t>磁盘上的新版本（只读，你的修改还在上面的框里）：</div><pre class="doc" id="peektext"></pre></div>
-      <p class="sub" style="margin:8px 0 0" data-t>保存后直接写入文件，团队下次读取时就是新内容。研究已经开始后再改想法，请在 Claude 里说一声"我改了 idea"，否则已完成的阶段不会自动重做。</p>
-    </div>
-    <div id="brief-question" hidden>
-      <div class="secbar"><span class="path">00_idea/research_question.md</span><span class="spacer"></span><span class="sub" id="when-question"></span></div>
-      <p class="help" data-t>组长根据你的原话整理出的研究问题、核心假设和预期贡献。这里只能看；想改，直接在 Claude 里告诉组长。</p>
-      <pre class="doc" id="text-question"></pre>
-    </div>
-    <div id="brief-target" hidden>
-      <div class="secbar"><span class="path">00_idea/target_paper.md</span><span class="spacer"></span><span class="sub" id="when-target"></span></div>
-      <p class="help" data-t>论文想得出的每一条结论、对应的图表、要多强的证据才算成立。这里只能看；想改，直接在 Claude 里告诉组长。</p>
-      <pre class="doc" id="text-target"></pre>
-    </div>
-  </section>
-  </div>
+</div>
 </main>
+</div>
 <dialog id="viewer" data-t-label="查看文件">
   <div class="head"><span class="path" id="viewpath"></span><span class="spacer"></span><span class="sub" id="viewmeta"></span>
     <button class="small" id="viewclose" data-t>关闭</button></div>
@@ -583,8 +755,31 @@ function applyLang() {
   document.querySelectorAll("[data-t]").forEach(el => { el.innerHTML = t(el.dataset.t); });
   document.querySelectorAll("[data-t-placeholder]").forEach(el => { el.placeholder = t(el.dataset.tPlaceholder); });
   document.querySelectorAll("[data-t-label]").forEach(el => el.setAttribute("aria-label", t(el.dataset.tLabel)));
-  $("lang").textContent = LANG === "en" ? "中文" : "English";
+  $("langlabel").textContent = LANG === "en" ? "中文" : "English";
+  $("lang").title = LANG === "en" ? "切换到中文" : "Switch to English";
+  // the icon rail hides the labels: each page's name stays as a tooltip
+  document.querySelectorAll(".nav button[data-tab]").forEach(b => { const l = b.querySelector(".lbl"); if (l) b.title = l.textContent; });
+  setHead();
   setTitle();
+}
+
+// ---- the page header: each page's title and one line on what it is for ----
+const PAGES = {
+  home:     ["主页", "研究走到了哪一步、什么在等你，一眼看清。"],
+  board:    ["成果", "组长用大白话写的研究现状：结论、思路、阶段性成果、风险和用量。"],
+  idea:     ["我的想法", "你的原话，以及组长据此整理的研究问题和目标结果。"],
+  activity: ["任务记录", "团队最近做过的任务和改动过的文件。"],
+  team:     ["阵容", "选组长、外部审稿人，以及实验代码用的编程语言。"],
+  gear:     ["装备", "组长在研究流程里可以调用的 skill。"],
+  devices:  ["设备", "实验可以用哪些算力。"],
+  saves:    ["存档", "实验运行到了哪一步，以及整个项目的存档。"],
+  notify:   ["通知", "团队需要你的时候，怎么提醒你。"],
+};
+let currentTab = "home";
+function setHead() {
+  const [title, sub] = PAGES[currentTab] || PAGES.home;
+  $("pagetitle").textContent = t(title);
+  $("pagesub").textContent = t(sub);
 }
 
 const STATUS = {
@@ -700,6 +895,25 @@ function render(s) {
     `<li><span class="path">${viewable(f.path) ? `<button class="linkish" data-act="view" data-id="${esc(f.path)}">${esc(f.path)}</button>` : esc(f.path)}</span>
       <span class="when">${ago(f.mtime, now)}</span></li>`).join("")
     || `<li class="empty">${t("还没有文件。")}</li>`;
+  safely(renderHome, s);
+}
+
+// ---- the home page's tiles: where the research stands, at a glance ----
+function renderHome(s) {
+  const stages = arr(s.status && s.status.stages);
+  const cur = stages.find(st => st.state === "gate") || stages.find(st => st.state === "active" || st.state === "rework")
+    || stages.find(st => st.state !== "done") || stages[stages.length - 1];
+  $("tv-stage").textContent = cur ? t("阶段 {n}", { n: cur.n }) : "—";
+  $("ts-stage").innerHTML = cur ? `<span>${esc(cur.name)}</span>${chip(STAGE[cur.state] || STAGE.todo)}` : "";
+  const done = stages.filter(st => st.state === "done").length;
+  $("tv-done").textContent = stages.length ? `${done} / ${stages.length}` : "—";
+  $("tb-done").style.width = (stages.length ? Math.round(100 * done / stages.length) : 0) + "%";
+  $("ts-done").textContent = !stages.length ? "" : done === stages.length ? t("全部完成") : t("还有 {n} 个阶段", { n: stages.length - done });
+  const lead = s.lead || {}, leadBusy = lead.state === "working" || lead.state === "delegating";
+  const busy = arr(s.members).reduce((n, m) => n + (m && m.key !== "lead" ? arr(m.running).length : 0), 0) + (leadBusy ? 1 : 0);
+  $("tv-team").textContent = busy ? t("{n} 个在工作", { n: busy }) : t("都空闲");
+  const [cls, ico, label] = LEAD[lead.state] || LEAD.unknown;
+  $("ts-team").innerHTML = `<span>${esc(t("组长"))}</span>${chip([cls, ico, label])}`;
 }
 
 // ---- things waiting for the user: what the server found, plus what only this page knows ----
@@ -707,13 +921,23 @@ let serverTodo = [];
 function clientTodo() {
   const out = [];
   if (pendingDisk) out.push({ text: t("idea.md 在 {time} 被改过（可能是组长改的），你这里还有没保存的修改。", { time: clock(pendingDisk.mtime || Date.now() / 1000) }), act: "goidea" });
+  // what the lead wrote from the idea, new since the user last looked (the same as the dots on "My idea")
+  for (const [k, what] of [["question", "组长整理的研究问题"], ["target", "目标结果"]])
+    if (unseenBrief(k)) out.push({ text: t("“{what}”有新版本，你还没看过。", { what: t(what) }), act: "gobrief", id: k });
   return out;
 }
+// where the button beside a to-do item from the server leads: [action, page]
+const TODO_GO = { start: ["goidea", ""], gate: ["go", "board"], review: ["go", "team"] };
 function renderTodo() {
-  const items = [...clientTodo(), ...serverTodo];
+  const items = [...clientTodo(), ...arr(serverTodo)];
   $("todo").hidden = !items.length;
-  $("todolist").innerHTML = items.map(i => `<li>${esc(i.text)}${i.act
-    ? ` <button class="small" data-act="${esc(i.act)}">${esc(t("去处理"))}</button>` : ""}</li>`).join("");
+  $("todolist").innerHTML = items.map(i => {
+    const [act, id] = i.act ? [i.act, i.id || ""] : Object.hasOwn(TODO_GO, i.kind) ? TODO_GO[i.kind] : ["", ""];
+    return `<li>${esc(i.text)}${act ? ` <button class="small go" data-act="${esc(act)}"${id ? ` data-id="${esc(id)}"` : ""}>${esc(t("去处理"))}</button>` : ""}</li>`;
+  }).join("");
+  $("tv-todo").textContent = String(items.length);
+  $("ts-todo").textContent = items.length ? t("见下面的“需要你处理”") : t("现在没有要你做的事");
+  $("tile-todo").classList.toggle("attn", items.length > 0);
 }
 const setTitle = () => { document.title = (pendingDisk ? "● " : "") + t("研究团队面板"); };
 
@@ -907,6 +1131,7 @@ const BRIEF_KEYS = ["question", "target"];
 const seen = k => { try { return localStorage.getItem("briefSeen:" + k); } catch (e) { return null; } };
 const markSeen = (k, v) => { try { localStorage.setItem("briefSeen:" + k, v); } catch (e) {} };
 const hasText = f => !!(f && f.version && f.content.trim());
+const unseenBrief = k => !!brief && hasText(brief[k]) && seen(k) !== brief[k].version;
 function showBrief(k) {
   briefTab = ["idea", ...BRIEF_KEYS].includes(k) ? k : "idea";
   for (const name of ["idea", ...BRIEF_KEYS]) $("brief-" + name).hidden = name !== briefTab;
@@ -919,10 +1144,12 @@ function renderBrief() {
   if (!brief) return;
   const now = Date.now() / 1000;
   const sel = getSelection(), selecting = el => sel && !sel.isCollapsed && el.contains(sel.anchorNode);
+  // a version counts as seen only while its tab is on screen: the idea page is showing and the window is not hidden
+  const looking = currentTab === "idea" && document.visibilityState !== "hidden";
   for (const k of BRIEF_KEYS) {
     const f = brief[k], has = hasText(f), pre = $("text-" + k);
-    if (has && briefTab === k) markSeen(k, f.version);
-    $("dot-" + k).hidden = !has || seen(k) === f.version;
+    if (has && looking && briefTab === k) markSeen(k, f.version);
+    $("dot-" + k).hidden = !unseenBrief(k);
     $("when-" + k).textContent = has ? t("更新于 {when}", { when: ago(f.mtime, now) }) + " · " + day(f.mtime) + clock(f.mtime) : "";
     const text = has ? lf(f.content) : t("组长还没有写这个文件。阶段 0（澄清想法）结束时会有，到时这里会自动出现。");
     pre.classList.toggle("emptydoc", !has);
@@ -930,6 +1157,8 @@ function renderBrief() {
   }
   const q = brief.question, i = brief.idea;
   $("refinednote").hidden = !(hasText(q) && q.mtime > ((i && i.mtime) || 0));
+  $("dot-idea").hidden = !BRIEF_KEYS.some(unseenBrief);  // the sidebar says so from every page
+  renderTodo();
 }
 async function loadBrief() {
   try {
@@ -944,7 +1173,7 @@ async function loadBrief() {
 document.querySelector(".subtabs").addEventListener("click", e => { const b = e.target.closest("button[data-brief]"); if (b) showBrief(b.dataset.brief); });
 $("gorefined").addEventListener("click", () => showBrief("question"));
 function goIdea() {
-  show("overview"); showBrief("idea");
+  show("idea"); showBrief("idea");
   $("ideacard").scrollIntoView({ behavior: "smooth", block: "start" });
   try { box.focus({ preventScroll: true }); } catch (e) {}
 }
@@ -955,6 +1184,12 @@ window.addEventListener("focus", lookAgain);
 // ---- first-run checklist ----
 const READY = { ok: ["ok", '<span class="ico">✓</span>', "好了"], todo: ["warn", '<span class="ico">!</span>', "要处理"],
                 optional: ["", '<span class="ico">○</span>', "可选"] };
+// the page where an item of the checklist is settled: [action, page]
+// The code language's item leads to Line-up only when the toolchain is missing (choosing another language there helps);
+// "installed but not on PATH" and the like are settled outside the dashboard, so they get no button.
+const readyGo = (key, state) => key === "idea" ? ["goidea", ""] : key === "compute" ? ["go", "devices"]
+  : key === "code" ? (state === "todo" ? ["go", "team"] : null)
+  : key === "lead" || key === "reviewers" || String(key).startsWith("reviewer-") ? ["go", "team"] : null;
 async function loadReady() {
   try {
     const lang = LANG, a = await getJSON(api("/api/readiness"), 60000), r = a.d;
@@ -962,24 +1197,38 @@ async function loadReady() {
     const open = r.items.filter(i => i.state !== "ok");
     $("ready").hidden = open.length === 0;
     $("readysum").textContent = r.ready ? t("必需的都好了，下面是可选项") : t("还有 {n} 项要处理", { n: r.items.filter(i => i.state === "todo").length });
-    $("readylist").innerHTML = r.items.map(i => `<li>${chip(READY[i.state] || READY.optional)}
+    $("readylist").innerHTML = r.items.map(i => { const go = i.state === "ok" ? null : readyGo(i.key, i.state);
+      return `<li>${chip(READY[i.state] || READY.optional)}
       <span class="what"><b>${esc(i.label)}</b> <span class="meta">${esc(i.detail)}</span></span>
-      ${i.fix ? `<span class="fix">${esc(i.fix)}</span>` : ""}</li>`).join("");
+      ${i.fix ? `<span class="fix">${esc(i.fix)}</span>` : ""}
+      ${go ? `<button class="small go" data-act="${go[0]}" data-id="${go[1]}">${esc(t("去处理"))}</button>` : ""}</li>`; }).join("");
   } catch (e) {}
 }
 
 // ---- pages ----
-const TABS = ["overview", "board", "team", "gear", "saves", "devices", "notify"];
+const TABS = ["home", "board", "idea", "activity", "team", "gear", "saves", "devices", "notify"];
+const OLD_TABS = { overview: "home" };  // addresses from before the home page was split up still work
 function show(tab) {
-  if (!TABS.includes(tab)) tab = "overview";
+  tab = OLD_TABS[tab] || tab;
+  if (!TABS.includes(tab)) tab = "home";
+  const moved = tab !== currentTab;
+  currentTab = tab;
   for (const name of TABS) $("page-" + name).hidden = name !== tab;
-  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  document.querySelectorAll(".nav button[data-tab]").forEach(b => {
+    if (b.dataset.tab !== tab) return b.removeAttribute("aria-current");
+    b.setAttribute("aria-current", "page");
+    // on a narrow screen the bar scrolls sideways: bring the page's own item into view
+    if (moved) try { b.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
+  });
+  setHead();
   if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+  if (moved) window.scrollTo(0, 0);
   if (tab === "board") { markBoard(); loadBoard(); }
   else if (tab === "gear") loadSkills();
   else if (tab === "notify") loadNotify();
+  else if (tab === "idea") renderBrief();  // the tab now on screen counts as seen
 }
-document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); });
+document.querySelector(".nav").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); });
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 
 // ---- line-up, equipment, devices: all of it is the one settings file, team.json ----
@@ -1000,8 +1249,7 @@ function toast(msg, bad) {
 function mono(name) {
   const parts = String(name).split(/[-_.\s:]+/).filter(Boolean);
   const text = ((parts[0] || "?")[0] + (parts[1] ? parts[1][0] : (parts[0] || "")[1] || "")).toUpperCase();
-  let h = 0; for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) % 360;
-  return `<span class="mono" style="background:hsl(${h} 42% 44%)" aria-hidden="true">${esc(text)}</span>`;
+  return `<span class="mono" aria-hidden="true">${esc(text)}</span>`;  // one quiet tone for every skill, no rainbow
 }
 const toggle = (act, id, on, label, disabled) =>
   `<button class="switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="${act}" data-id="${esc(id)}"${disabled ? " disabled" : ""}></button>`;
@@ -1058,10 +1306,24 @@ function renderTeam() {
     </div>`;
   }).join("");
 
+  renderCodeLang();
+
   const members = lastState ? lastState.members.filter(m => CREW.includes(m.key)) : [];
   $("crew").innerHTML = members.map(m => `<div class="card">
       <div class="top"><span class="name">${esc(m.label)}</span></div><div class="role">${esc(m.role)}</div></div>`).join("")
     || `<div class="empty">${t("正在读取…")}</div>`;
+}
+
+// The main language of the experiment code (team.json's code_language). The server lists the choices; this list is
+// the fallback for a server from before the setting. A team.json without the key means Python.
+const CODE_LANGS = [{ key: "python", label: "Python" }, { key: "rust", label: "Rust" }, { key: "cpp", label: "C++" },
+                    { key: "julia", label: "Julia" }, { key: "r", label: "R" }];
+const codeLangs = () => { const l = arr(conf && conf.code_languages).filter(x => x && typeof x.key === "string"); return l.length ? l : CODE_LANGS; };
+function renderCodeLang() {
+  const sel = $("codelang"), langs = codeLangs(), now = (conf && conf.config.code_language) || "python";
+  const html = langs.map(x => `<option value="${esc(x.key)}">${esc(x.label || x.key)}</option>`).join("");
+  if (sel.dataset.drawn !== html) { sel.innerHTML = html; sel.dataset.drawn = html; }
+  if (!saving) sel.value = langs.some(x => x.key === now) ? now : langs[0].key;
 }
 
 function renderGear() {
@@ -1214,7 +1476,7 @@ function renderSaves(d) {
   const runs = d.runs.map(r => {
     const stuck = r.status === "interrupted" || r.status === "failed";
     const progress = r.total ? `${r.step} / ${r.total} (${Math.round(r.percent ?? 100 * r.step / r.total)}%)` : t("第 {n} 步", { n: r.step ?? 0 });
-    return `<div class="run ${stuck ? "attn" : ""}">
+    return `<div class="run ${stuck ? "attn" : r.status === "running" ? "live" : ""}">
       <div class="top"><span class="name">${esc(r.exp)} / ${esc(r.unit)}</span><span class="spacer"></span>
         <span class="meta">${esc(progress)} · ${esc(t("已保存 {n} 次", { n: r.checkpoints ?? 0 }))} · ${esc(ago(r.updated, now))}</span>${chip(RUN[r.status] || STATUS.idle)}</div>
       ${r.total ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, r.percent ?? 100 * r.step / r.total))}%"></i></div>` : ""}
@@ -1778,7 +2040,9 @@ document.addEventListener("click", async e => {
   else if (act === "filter") { bagFilter = id; renderSettings(); }
   else if (act === "view") openFile(id);
   else if (act === "goidea") goIdea();
+  else if (act === "gobrief") { show("idea"); showBrief(id); }
   else if (act === "goboard") { show("board"); window.scrollTo(0, 0); }
+  else if (act === "go") show(id);
   else if (act === "useloadout") useLoadout(Number(id));
   else if (act === "nflag") { const on = b.getAttribute("aria-checked") === "true"; change(c => { c.notify[id] = !on; }); }
   else if (act === "nevent") { const on = b.getAttribute("aria-checked") === "true"; change(c => { c.notify.events[id] = !on; }); }
@@ -1796,6 +2060,10 @@ document.addEventListener("change", e => {
   if (el) change(c => { c.reviewer_options[el.dataset.id][el.dataset.opt] = el.value; });
   const q = e.target.closest("select[data-quiet]");
   if (q) change(c => { c.notify.quiet[Number(q.dataset.quiet)] = Number(q.value); });
+  if (e.target.id === "codelang") {
+    const key = e.target.value, x = codeLangs().find(l => l.key === key);
+    change(c => { c.code_language = key; }, t("已保存：实验代码的主要语言是 {lang}，组长下次开工时生效", { lang: x ? x.label : key }));
+  }
 });
 // Esc closes the file viewer also where the browser has no built-in dialog
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("viewer").hasAttribute("open")) $("viewclose").click(); });

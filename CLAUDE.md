@@ -35,7 +35,8 @@
 - **`reviewers`（外部审稿人开关）。** 被停用的审稿人，`ask_reviewer.py` 会直接拒绝（退出码 4，不发送、也不写 outbox）。不要换别的办法调用它；按铁律 8 处理，并在报告里写明哪一路审查没有做。只剩一位独立审稿人时，结果达不到"两个外部模型都审过"，不能称为定理（铁律 3）。
 - **`skills.equipped`（装备栏）。** 研究流程里只调用列在这里的 skill（`/kickoff`、`/next`、`/status`、`/cross-review`、`/add-skill`、`/loadout` 这几个命令不受限制）。流程要用的 ARS skill 没有装备时，跳过那一步，在报告里注明"未使用 ARS 的 ××"，不要自行调用。装备栏里有流程没提到的 skill（如 `sympy`、`matplotlib`）时，在合适的步骤主动用上，并在派子 agent 时告诉它可以用哪些。
 - **`devices`（算力设备）。** 实验方案和实验只能用已启用的设备。运行 `python tools/inventory.py` 可以看到每个设备的规格和启用状态（面板开着时也可以直接读 `.dashboard/inventory.json`）。启用的设备跑不动时，缩小实验规模并如实说明，或在关卡建议用户启用别的设备。`colab` 是手动通道（整理成 notebook 交给用户运行）；`hf-jobs` 会产生费用，即使已启用，每次提交前仍要先问用户。
-- **`language`（语言）。** 用户在面板右上角切换。它决定你和用户交流、在关卡汇报、写给用户看的文件（`STATUS.md` 的当前阶段一句话和决策记录、`reviews/` 的汇总、`RESULTS.md` 等）用哪种语言，派子 agent 时也告诉它用这种语言写总结。`STATUS.md` 的表头、阶段名和五种状态写法**不翻译**（面板靠它们识别，英文界面由面板自己翻译）。
+- **`language`（语言）。** 用户在面板侧栏切换。它决定你和用户交流、在关卡汇报、写给用户看的文件（`STATUS.md` 的当前阶段一句话和决策记录、`reviews/` 的汇总、`RESULTS.md` 等）用哪种语言，派子 agent 时也告诉它用这种语言写总结。`STATUS.md` 的表头、阶段名和五种状态写法**不翻译**（面板靠它们识别，英文界面由面板自己翻译）。
+- **`code_language`（实验代码语言）。** `python`（默认）/ `rust` / `cpp` / `julia` / `r`：`researcher` 写实验代码用的语言（环境与续跑约定见它的说明）；流程工具和画图仍用 Python。工具链没装时不要自己装，在关卡请用户装。
 - **`lead`（组长）。** `claude`、`codex` 或 `agy`（Gemini）。用户在面板里切换，切换时 `tools/adapt.py` 会从本文件和 `.claude/` 生成新组长用的文件（如 `AGENTS.md`、`.codex/`、`.agents/`），所以流程只改本文件。如果这里写的组长不是你，先提醒用户，问清楚再动手。和组长同一家族的模型不能当审稿人：`ask_reviewer.py` 会拒绝（退出码 4）。
 
 ### 并行规则：能同时做的就同时做
@@ -185,7 +186,7 @@ python tools/fetch_resource.py hf-dataset:org/name         # 数据集 / 模型 
 1. **论文 PDF** 可以直接下载。只下载免费公开的版本（arXiv、开放获取）。
 2. **代码、模型、数据集**必须先登记到 `resources/DOWNLOAD_LIST.md`（用途、大小、许可证、是否要运行其中代码），在最近的关卡请用户**一次批准**。用户批准后，由组长把标识符写进 `resources/approved.txt`，之后才能下载。脚本会拒绝未批准的下载（退出码 3）；被拒绝时不要换别的办法下载。
 3. **付费墙后的论文**（多数 ScienceDirect 文章）不能自动下载，也不绕过付费墙。先找免费版本（`papers` 搜索结果里的 free full text、arXiv、作者主页）；找不到就在关卡列出清单，请用户通过学校图书馆下载后放进 `literature/pdfs/`。只读过摘要的论文，在 `related_work.md` 里标注"仅读摘要"。
-4. **第三方代码先读后跑。** 下载的代码只在用户批准运行之后、在 `experiments/.venv` 里运行；运行前先通读入口脚本和依赖。优先自己重新实现基线，下载的代码作参照。
+4. **第三方代码先读后跑。** 下载的代码只在用户批准运行之后、在实验环境（Python 为 `experiments/.venv`）里运行；运行前先通读入口脚本和依赖。优先自己重新实现基线，下载的代码作参照。
 5. **许可证。** 没有许可证的仓库只能参考，不能复制进我们的代码或论文。用到的数据集和模型，在论文里引用并注明许可证。
 6. **模型权重**优先 `.safetensors`；pickle 格式（`.bin` / `.pt` / `.pkl`）只用 `weights_only=True` 加载。
 7. 所有下载自动记入 `resources/MANIFEST.md`。单项默认上限 5 GB，超过要单独问用户。
@@ -260,8 +261,8 @@ theory/           问题设定、定理、证明（checks/ 放数值验证脚本
 experiments/      PLAN.md, RESULTS.md, src/（代码）, results/（原始数据）, figures/
 paper/            main.tex, 附录, references.bib, claims.md, outline.md
 reviews/          审查意见汇总（按轮次编号）；discussions/ 和 GPT 的讨论记录，raw/ 原始回答，outbox/ 待用户手动发送，inbox/ 用户贴回的回答
-tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机）、team_config.py（查看 team.json，改设置在面板里）、adapt.py（为别的组长生成文件）、savepoint.py（存档与回退、实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、board.py（成果板）、skills.py（外部 skill）、notify.py（通知）、ledger.py（用量）、update.py（更新）、ckpt.py（断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
-team.json         团队配置：组长、外部审稿人开关、装备的 skill、启用的设备（用户在面板里改，组长只读）
+tools/            ask_reviewer.py（外部审稿）、search_resources.py（搜索）、fetch_resource.py（下载）、inventory.py（探测本机）、team_config.py（查看 team.json）、adapt.py（为别的组长生成文件）、savepoint.py（存档与回退、实验运行）、check_refs.py（引用核查）、check_claims.py（数字溯源）、board.py（成果板）、skills.py（外部 skill）、notify.py（通知）、ledger.py（用量）、update.py（更新）、ckpt.py（断点续跑）、dashboard.py / dashboard.html / dashboard_hook.py（面板）
+team.json         团队配置：组长、审稿人开关、装备的 skill、设备、实验代码语言（用户在面板里改，组长只读）
 .dashboard/       面板的活动记录（自动生成，不要手动改）
 .savepoints/      项目存档（每个是一个 zip，自动生成）
 STATUS.md         当前进度 + 决策记录（每次工作都要更新）
@@ -271,6 +272,6 @@ BOARD.json        成果板（只用 tools/board.py 改）
 
 ## 环境说明
 - 组长和子 agent 用哪个模型、什么强度，由用户在 Claude Code 里选（只属于本机的选择写在 `.claude/settings.local.json`，不进仓库）。
-- 不要假设本机环境：系统、内存、GPU 和启用了哪些设备，用 `python tools/inventory.py` 查看。实验依赖写入 `experiments/requirements.txt`，在 `experiments/.venv` 建虚拟环境后再安装和运行。
+- 不要假设本机环境：系统、内存、GPU 和启用的设备用 `python tools/inventory.py` 查看。Python 实验的依赖写进 `experiments/requirements.txt`、装在 `experiments/.venv`；其他语言按 `researcher` 的约定。
 - 编译论文前先确认本机有没有 LaTeX（`pdflatex --version`）；没有就用 Overleaf 编译，或提醒用户安装。
 - 通知密钥在 `~/.easy-auto-research/`：**绝不打开或读取**；通知不灵时只用 `python tools/notify.py status` / `test` 排查。

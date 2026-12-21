@@ -74,7 +74,10 @@ KINDS = ("manual", "gate", "rework", "pre-restore")
 # Directories that are never saved: by name wherever they are, or by path from the project root.
 # All lower case: names are compared the way a case-insensitive file system sees them.
 SKIP_DIR_NAMES = {DIR_NAME, ".git", ".dashboard", "__pycache__", ".venv", "node_modules", "checkpoints", ".codex", ".agents"}
-SKIP_DIR_PATHS = {"experiments/data", "resources/code", "resources/hf", "literature/pdfs"}
+# experiments/target, build, renv/library: what Cargo, CMake and renv build or install there (team.json's code_language);
+# thousands of files that the same command makes again
+SKIP_DIR_PATHS = {"experiments/data", "resources/code", "resources/hf", "literature/pdfs",
+                  "experiments/target", "experiments/build", "experiments/renv/library"}
 SKIP_FILES = {"AGENTS.md", ".claude/settings.local.json"}  # generated, or private to this computer
 WEIGHT_EXT = (".pt", ".bin", ".safetensors", ".pkl", ".npz", ".npy", ".parquet", ".ckpt", ".h5")
 WHY = {"excluded directory": "不存档的文件夹", "private": "生成的文件或本机设置", "temporary": "临时文件",

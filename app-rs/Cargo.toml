@@ -1,0 +1,43 @@
+[package]
+name = "easy-auto-research"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+publish = false
+description = "Easy Auto Research: the desktop app (a Rust version of app/launcher.py)"
+license = "Apache-2.0"
+
+[lib]
+name = "ear_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "easy-auto-research"
+path = "src/main.rs"
+test = false  # all the logic (and its tests) is in the library; the binary is the window
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The window (tao + wry: WebView2 on Windows, WKWebView on macOS) and the folder dialog (rfd). Only main.rs uses
+# them, so the library's tests do not link them. Linux builds use the browser and need none of them.
+# `--no-default-features` builds the browser-only program (and runs the tests) without them.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tao = { version = "0.38", optional = true }
+wry = { version = "0.58", optional = true }
+rfd = { version = "0.18", default-features = false, optional = true }
+
+[features]
+default = ["window"]
+window = ["dep:tao", "dep:wry", "dep:rfd"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+# "unwind", not "abort": a request that fails unexpectedly answers 500 (as launcher.py does) instead of ending the app
+panic = "unwind"
