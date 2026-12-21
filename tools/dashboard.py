@@ -586,15 +586,16 @@ def _rust_cannot_link_here(tc: dict) -> bool:
     letters, and cargo builds under experiments/target. False when cargo's output already goes elsewhere."""
     if not str(tc.get("host", "")).endswith("-windows-gnu") or str(ROOT).isascii():
         return False
+    import ntpath  # this toolchain runs only on Windows, so its paths are Windows paths wherever this is checked
     target = os.environ.get("CARGO_TARGET_DIR", "")
     if target:
-        return not (os.path.isabs(target) and target.isascii())  # a relative one is still inside the project
+        return not (ntpath.isabs(target) and target.isascii())  # a relative one is still inside the project
     try:
         config = (ROOT / "experiments" / ".cargo" / "config.toml").read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return True
     found = re.search(r'^\s*target-dir\s*=\s*["\']([^"\']*)["\']', config, re.MULTILINE)
-    return not (found and os.path.isabs(found.group(1)) and found.group(1).isascii())
+    return not (found and ntpath.isabs(found.group(1)) and found.group(1).isascii())
 
 
 def readiness(lang: str = "zh") -> dict:
