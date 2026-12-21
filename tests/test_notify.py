@@ -589,6 +589,15 @@ class Runs(Sandbox):
         self.assertNotIn("sgd", json.dumps([sent, self.posts, self.toasts]))
         self.assertEqual(notify.check(), [])
 
+    def test_two_events_in_one_clock_tick_are_both_kept(self):
+        self.phone()
+        from unittest import mock
+        with mock.patch.object(notify.time, "time_ns", return_value=1_797_000_000_000_000_000):  # a clock standing still
+            notify.run_event("e", "u1", "done")
+            notify.run_event("e", "u2", "done")
+        self.assertEqual(len(list((self.root / ".dashboard").glob("notify_queue.ev-*.jsonl"))), 2)
+        self.assertEqual(self.spawned, [["check", "--wait", "--event=run"]])
+
     def test_detail_names_the_units_and_a_single_unit_gets_its_duration(self):
         self.switches("en", detail=True)
         unit = self.root / "experiments" / "results" / "exp A" / "u 1"

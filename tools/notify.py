@@ -41,6 +41,7 @@ Exit code: 0 = done, 1 = a channel could not be reached, 2 = wrong usage.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import os
@@ -1162,6 +1163,9 @@ def on_hook(ev: dict) -> None:
         pass  # telling the user must never get in the way of the work
 
 
+_EVENT_SEQ = itertools.count()
+
+
 def run_event(exp: str, unit: str, status: str) -> None:
     """Called by experiment code when a unit is "done" or "failed". Writes one small file and returns; never raises.
     One file per event, because units that run in parallel finish together, and lines that several processes
@@ -1172,7 +1176,9 @@ def run_event(exp: str, unit: str, status: str) -> None:
         folder = ROOT / ".dashboard"
         folder.mkdir(exist_ok=True)
         stamp = time.time_ns()
-        name = f"notify_queue.ev-{stamp:020d}-{os.getpid()}-{threading.get_ident()}.jsonl"
+        # the sequence number keeps two events of one thread apart when the clock has not moved between them
+        # (Windows' clock can stand still for milliseconds): the second would otherwise replace the first
+        name = f"notify_queue.ev-{stamp:020d}-{os.getpid()}-{threading.get_ident()}-{next(_EVENT_SEQ):08d}.jsonl"
         tmp = folder / f".{name}.tmp"
         try:
             tmp.write_text(json.dumps({"ts": round(_now(), 2), "exp": str(exp)[:120], "unit": str(unit)[:120],
