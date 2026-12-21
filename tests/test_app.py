@@ -288,5 +288,20 @@ class ReleaseVersion(unittest.TestCase):
             self.assertEqual(new_project.plugin_version(root), "")  # a git copy: its commit says more
 
 
+class BuildConfig(unittest.TestCase):
+    def test_the_windows_app_may_load_its_own_assemblies_after_a_browser_download(self):
+        import xml.etree.ElementTree as ET
+        bspec = importlib.util.spec_from_file_location("app_build", ROOT / "app" / "build.py")
+        build = importlib.util.module_from_spec(bspec)
+        bspec.loader.exec_module(build)
+        with tempfile.TemporaryDirectory() as d:
+            cfg = build.netfx_config(Path(d))
+            self.assertEqual(cfg.name, build.app_exe(Path(d)).name + ".config" if os.name == "nt"
+                             else f"{build.NAME}.exe.config")
+            node = ET.parse(cfg).getroot().find("runtime/loadFromRemoteSources")
+            self.assertIsNotNone(node)
+            self.assertEqual(node.get("enabled"), "true")
+
+
 if __name__ == "__main__":
     unittest.main()

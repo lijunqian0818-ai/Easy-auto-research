@@ -9,6 +9,7 @@ Steps:
      untracked-but-not-ignored files as they are). The template's own tests, CI and this app/ folder are left
      out. template/.release holds the version (tools/new_project.py records it in each new project).
   2. PyInstaller makes app/build/dist/Easy Auto Research(.app) with launcher.html and template/ inside.
+     On Windows, "Easy Auto Research.exe.config" goes next to it (see NETFX_CONFIG).
   3. The built app runs its own --selftest; the build stops if it fails.
   4. The installer, in app/build/out/:
        Windows: EasyAutoResearch-Setup-<version>.exe (Inno Setup 6, per-user, no administrator rights),
@@ -88,6 +89,24 @@ def pyinstaller(tpl: Path) -> Path:
     return BUILD / "dist" / (f"{NAME}.app" if sys.platform == "darwin" else NAME)
 
 
+# A zip downloaded with a browser and unpacked with File Explorer marks every file as coming from the internet.
+# .NET Framework then refuses to load the window's assemblies (pythonnet, WebView2), and the app silently falls
+# back to the browser. This setting, read from "<exe>.config" next to the program, lets it load them.
+NETFX_CONFIG = """<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <runtime>
+    <loadFromRemoteSources enabled="true"/>
+  </runtime>
+</configuration>
+"""
+
+
+def netfx_config(dist: Path) -> Path:
+    cfg = dist / f"{NAME}.exe.config"
+    cfg.write_text(NETFX_CONFIG, encoding="utf-8")
+    return cfg
+
+
 def app_exe(dist: Path) -> Path:
     if sys.platform == "darwin":
         return dist / "Contents" / "MacOS" / NAME
@@ -159,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
         tpl = make_template(args.version, args.worktree)
         step("PyInstaller")
         dist = pyinstaller(tpl)
+        if os.name == "nt":
+            netfx_config(dist)
         step("selftest")
         result = selftest(dist)
         print(json.dumps(result, ensure_ascii=False), flush=True)

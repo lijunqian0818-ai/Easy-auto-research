@@ -34,7 +34,7 @@ A multi-agent research workflow: one model leads a small team (literature scout,
 
 **最简单：下载安装包（不用懂终端）。** 到 [Releases 页面](https://github.com/lijunqian0818-ai/Easy-auto-research/releases/latest) 下载：
 
-- **Windows**：`EasyAutoResearch-Setup-<版本>.exe`，双击安装（不需要管理员权限），装好后桌面和开始菜单里会有 **Easy Auto Research**。安装包没有付费签名，第一次运行时 Windows 可能提示"Windows 已保护你的电脑"：点 **更多信息** → **仍要运行**。
+- **Windows**：`EasyAutoResearch-Setup-<版本>.exe`，双击安装（不需要管理员权限），装好后桌面和开始菜单里会有 **Easy Auto Research**。安装包没有付费签名，第一次运行时 Windows 可能提示"Windows 已保护你的电脑"：点 **更多信息** → **仍要运行**。如果 Windows 11 提示"智能应用控制阻止了……"，而且没有"仍要运行"按钮，就改下载 `EasyAutoResearch-<版本>-windows-portable.zip`（免安装版）：右键 → **全部解压缩**，打开解压出的文件夹，双击 **Easy Auto Research.exe**。免安装版也被拦的话，用下面"作为 Claude Code 插件安装"的方式。
 - **macOS**：Apple 芯片（M1 及以后）下载 `EasyAutoResearch-<版本>-macos-arm64.dmg`，Intel 芯片下载 `-macos-intel.dmg`（不确定的话：点左上角苹果菜单 → **关于本机**，看"芯片"或"处理器"）。打开后把 app 拖进"应用程序"。安装包没有付费签名，第一次打开时 macOS 会拒绝打开（点 **完成**）；然后打开 **系统设置** → **隐私与安全性**，往下找到"安全性"，点 **仍要打开**，输入电脑密码，再点一次 **仍要打开**。之后就能正常打开了。
 
 打开 app 后：
