@@ -4,6 +4,14 @@
 
 A multi-agent research workflow. One model leads a small team (a literature scout, a researcher and a writer), models from other vendors review the work independently, and the team takes an idea towards a paper with both theory and experiments. You decide at five gates.
 
+## Demo
+
+[![New dashboard demo](https://raw.githubusercontent.com/lijunqian0818-ai/Easy-auto-research/ae4ad4a836816bed26019c108cea0d2c2614edc2/docs/demo.webp)](https://github.com/lijunqian0818-ai/Easy-auto-research/blob/ae4ad4a836816bed26019c108cea0d2c2614edc2/docs/demo.mp4)
+
+[Watch / download the MP4 video](https://github.com/lijunqian0818-ai/Easy-auto-research/blob/ae4ad4a836816bed26019c108cea0d2c2614edc2/docs/demo.mp4)
+
+> Recorded with a sample project using the new dashboard on the development branch. The current release may look different.
+
 > This is an early version, aimed at optimization × AI research. The dashboard works in Chinese and English. The lead talks to you in the language you choose. The rules the team follows are in `CLAUDE.md` (Chinese); [CLAUDE.en.md](CLAUDE.en.md) is an English translation for you to read, and [GUIDE.en.md](GUIDE.en.md) is the detailed user guide. The workflow is most complete with Claude as the lead. GPT (Codex) or Gemini (Antigravity) as the lead is experimental: each mechanism was tested, but no full research stage has been run with them.
 
 ## What it does
