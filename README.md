@@ -6,6 +6,14 @@
 
 A multi-agent research workflow: one model leads a small team (literature scout, researcher, writer), models from other vendors review the work independently, and you approve at five gates.
 
+## 视频演示
+
+[![新版面板演示](https://raw.githubusercontent.com/lijunqian0818-ai/Easy-auto-research/ae4ad4a836816bed26019c108cea0d2c2614edc2/docs/demo.webp)](https://github.com/lijunqian0818-ai/Easy-auto-research/blob/ae4ad4a836816bed26019c108cea0d2c2614edc2/docs/demo.mp4)
+
+[观看 / 下载 MP4 视频](https://github.com/lijunqian0818-ai/Easy-auto-research/blob/ae4ad4a836816bed26019c108cea0d2c2614edc2/docs/demo.mp4)
+
+> 演示使用示例项目，展示开发分支中的新版面板；当前发布版的界面可能有所不同。
+
 > 目前是早期版本，面向 optimization × AI 方向，面板可以在中文和英文之间切换（右上角），组长会用你选的语言和你交流；团队规则和使用说明另有英文译本（`CLAUDE.en.md`、`GUIDE.en.md`）。组长为 Claude 的流程最完整；组长为 GPT（Codex）或 Gemini（Antigravity）是试验功能，只验证过各个机制，还没有跑完过一个完整的研究阶段。
 
 ## 它能做什么
