@@ -4,9 +4,14 @@
     python tools/new_project.py ../my-new-idea
     python tools/new_project.py "D:/研究/my new idea"      # spaces and Chinese names are fine
     python tools/new_project.py ../my-new-idea --lang en   # an English project (default: team.json, else Chinese)
+    python tools/new_project.py ../my-new-idea --code-lang rust   # experiment code in Rust (default: python)
 
 --lang sets the language of these messages, and is also saved as the new project's language
 (its team.json), so its tools and its lead use that language from the start.
+--code-lang (python, rust, cpp, julia or r) is saved as the new project's code_language: the main
+language of its experiment code. The workflow's own tools stay Python. It can be changed later on
+the dashboard. Either flag makes the new project's team.json; without both there is none until
+the dashboard first opens.
 
 The new folder gets the rules, the team members, the tools and the dashboard, with an empty
 idea file and an untouched progress file. It does NOT get this project's idea, literature,
@@ -73,6 +78,7 @@ TEXT = {
         "failed": "没有创建：{error}",
         "leak": "流程文件 {file} 里写着这台电脑上你的个人文件夹路径（多半是只属于这台电脑的改动），为了不把它带进项目，没有创建。"
                 "请把这个文件改回原样，或者重新下载这个流程，再试一次。",
+        "bad_code_lang": "不认识的编程语言 “{value}”：只能是 {choices}",
         "made": "已创建 {dest}（{n} 项）。",
         "next": "下一步：用 Claude Code 打开这个文件夹，在 00_idea/idea.md 里写下想法，然后输入 /kickoff。",
     },
@@ -87,6 +93,7 @@ TEXT = {
         "leak": "The workflow file {file} contains the path of your home folder on this computer (most likely a change meant only "
                 "for this computer); to keep it out of the project, nothing was created. Put the file back as it was, or download "
                 "the workflow again, and try once more.",
+        "bad_code_lang": "Unknown programming language \"{value}\": choose one of {choices}",
         "made": "Created {dest} ({n} items).",
         "next": "Next: open this folder in Claude Code, write your idea in 00_idea/idea.md, then type /kickoff.",
     },
@@ -341,10 +348,13 @@ def is_project(folder: Path) -> bool:
         return False
 
 
-def create(dest: Path, language: str | None = None) -> list[str]:
+def create(dest: Path, language: str | None = None, code_language: str | None = None) -> list[str]:
     """Make a new project in `dest` (which must not exist yet, or be an empty folder). Returns what
     was made. Raises ValueError (plain sentence) or OSError; either way nothing is left behind.
-    `language` ("zh" or "en"): saved in the new project's team.json; None writes no team.json."""
+    `language` ("zh" or "en") and `code_language` (a key of team_config.CODE_LANGUAGES): saved in the
+    new project's team.json; with neither, no team.json is written."""
+    if code_language is not None and code_language not in team_config.CODE_LANGUAGES:
+        raise ValueError(say("bad_code_lang", value=code_language, choices=" / ".join(team_config.CODE_LANGUAGES)))
     if os.name == "nt":  # checked before resolve(), which quietly drops a trailing space
         bad = bad_windows_name(dest)
         if bad is not None:
@@ -369,13 +379,13 @@ def create(dest: Path, language: str | None = None) -> list[str]:
             raise ValueError(say("leak", file=rel))
     existed = dest.exists()
     try:
-        return _fill(dest, language)
+        return _fill(dest, language, code_language)
     except BaseException:  # also Ctrl+C: half a project would only confuse
         _undo_create(dest, existed)
         raise
 
 
-def _fill(dest: Path, language: str | None = None) -> list[str]:
+def _fill(dest: Path, language: str | None = None, code_language: str | None = None) -> list[str]:
     made, hashes = [], {}
     for rel in workflow_files():
         # the content only: the source may be a read-only copy (a plugin's), and the project must stay editable
@@ -392,8 +402,11 @@ def _fill(dest: Path, language: str | None = None) -> list[str]:
             rel = src.relative_to(TEMPLATES)
             write_atomic(dest / rel, src.read_bytes())
             made.append(rel.as_posix())
-    if language:  # the language asked for with --lang: the new project's tools and lead use it from the start
-        team_config.save({**team_config.defaults(), "language": language}, dest / "team.json")
+    if language or code_language:  # --lang / --code-lang: the new project's tools and lead use them from the start
+        settings = {**team_config.defaults(), "language": language or ""}
+        if code_language:
+            settings["code_language"] = code_language
+        team_config.save(settings, dest / "team.json")
         made.append("team.json")
     write_manifest(dest, hashes, git_commit(), extra={"plugin_version": plugin_version()})
     return made
@@ -409,11 +422,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dest", help="the folder to create")
     ap.add_argument("--lang", choices=sorted(TEXT), help="the language of the messages (default: team.json's, else zh)")
+    ap.add_argument("--code-lang", choices=list(team_config.CODE_LANGUAGES), default=None,
+                    help="the main language of the experiment code, saved in team.json (default: python)")
     args = ap.parse_args(argv)
     LANG = args.lang
     try:
         try:
-            made = create(Path(args.dest).expanduser(), language=args.lang)
+            made = create(Path(args.dest).expanduser(), language=args.lang, code_language=args.code_lang)
         except (ValueError, OSError) as e:
             print(say("failed", error=e), file=sys.stderr)
             return 1

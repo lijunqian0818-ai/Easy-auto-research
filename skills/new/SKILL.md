@@ -19,6 +19,7 @@ disable-model-invocation: true
    python "${CLAUDE_PLUGIN_ROOT}/tools/new_project.py" "<文件夹>" --lang <语言>
    ```
 
+   - 用户说过实验代码用哪种编程语言（Rust、C++、Julia 或 R）时，在命令末尾加上 `--code-lang rust`（C++ 写 `cpp`，Julia 写 `julia`，R 写 `r`）；没说就不加，默认 Python，之后可以在面板里改。
    - 找不到 `python`，或者它输出的是“Python was not found; run without arguments to install from the Microsoft Store”（Windows 自带的占位程序，它只会提示去 Microsoft Store 安装，不是真的 Python）：把 `python` 换成 `python3` 再试一次，同样这样判断。
    - 两个都不行：告诉用户“请先到 https://www.python.org/downloads/ 安装 Python（3.10 或更新）。Windows 安装程序第一页要勾选 Add python.exe to PATH。装好后请完全退出 Claude Code（关掉它所有的窗口）再重新打开，正在运行的 Claude Code 看不到新装的 Python；然后再输入一次 /easy-research:new”，然后停下。
    - 命令报了别的错：把它说的那句话告诉用户，然后停下。不要自己动手复制文件。
@@ -46,6 +47,7 @@ The user wants a new research project. Answer in the user's language; do the thr
    python "${CLAUDE_PLUGIN_ROOT}/tools/new_project.py" "<folder>" --lang <language>
    ```
 
+   - If the user said which programming language the experiment code should use (Rust, C++, Julia or R), add `--code-lang rust` at the end of the command (`cpp` for C++, `julia` for Julia, `r` for R); otherwise leave it out: the default is Python, and it can be changed later on the dashboard.
    - `python` is not found, or it prints "Python was not found; run without arguments to install from the Microsoft Store" (a Windows placeholder that only offers to install Python from the Microsoft Store; it is not Python): try once more with `python3` in its place, judged the same way.
    - Neither works: tell the user "Please install Python from https://www.python.org/downloads/ (3.10 or newer). On Windows, tick 'Add python.exe to PATH' on the installer's first page. Then quit Claude Code completely (close all of its windows) and open it again, because a Claude Code that is already running does not see the new Python, and type /easy-research:new again", and stop.
    - The command reports another problem: tell the user the sentence it printed, and stop. Do not copy files by hand.

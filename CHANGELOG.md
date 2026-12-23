@@ -2,6 +2,16 @@
 
 这个文件记录这套流程本身（面板、工具、规则）的变化。某一个研究项目的决定写在 `STATUS.md` 的"决策记录"里。
 
+## 2026-12-20（未发布）
+- README 开头加了 15 秒的面板演示（`docs/demo.webp` 动图，`docs/demo.mp4` 高清视频，用演示项目录制）。`docs/` 不会复制进新建的研究项目，也不打进桌面 app。
+- 面板改版：以黑色为主，只用一个紫色强调色，状态颜色调暗；左侧栏分"研究"（主页、成果、我的想法、任务记录）和"设置"（阵容、装备、设备、存档、通知）两组，语言按钮在侧栏底部；新的"主页"有四张概览卡片、"开始之前"清单、待办（每项都有"去处理"按钮直达对应页面）、研究进度和团队成员。窗口窄时侧栏收成图标列，再窄变成顶部横条。组长更新了研究问题或目标结果、而你还没打开"我的想法"页看过时，侧栏和主页会提示，不会再被误记为"已看过"。文字对比度达到 WCAG AA。桌面 app 的页面换成同一套样式，新建项目时可以选主要编程语言。
+- 新增 `app-rs/`：用 Rust（tao + wry）写的桌面 app，接口、安全机制和设置文件与 `app/launcher.py` 相同，程序更小、启动更快、内存更少（对比见 `app-rs/README.md`）。还在试验阶段：发布仍用 PyInstaller 版，CI 新增在 Windows、macOS、Linux 上测试和构建它的任务。
+- `ckpt.py run`：外层程序被强行结束时，实验程序也随之结束，不会留下两个程序同时写同一个单元；`--config` 可以写成 `key=value`（Windows PowerShell 5.1 里也能用），记下的续跑命令也用这种写法；`bin/x.exe` 这样带斜杠的相对路径按项目文件夹解析。项目路径含非 ASCII 字符、而本机 Rust 是 windows-gnu 工具链时，检查清单提示把 `target-dir` 设到纯英文路径。
+- 每个研究项目可以选实验代码的主要编程语言：`team.json` 新增 `code_language`（`python` 默认、`rust`、`cpp`、`julia`、`r`），面板保存时校验，不认识的值会被拒绝；旧的 `team.json` 没有这一项时按 Python。`new_project.py` 新增 `--code-lang`，`/easy-research:new` 在用户说了语言时带上它；更新流程（`update.py`）不动 `team.json`，选择保持不变。规则（`CLAUDE.md`、`researcher`、`/next`）写明：实验代码用这种语言写，各语言的环境约定（Rust 用 Cargo workspace 并提交 `Cargo.lock`、C++ 用 CMake Release 构建、Julia 用 `Project.toml` / `Manifest.toml`、R 用 renv）和固定随机种子的写法；流程工具和画图仍用 Python；工具链没装时组长在关卡请用户安装，团队不自己装。
+- 其他语言的实验也能续跑：`python tools/ckpt.py run <实验名> <单元名> -- <命令>` 把任何程序当作一个单元来跑，由它持有锁、维护 `state.json`、记下续跑命令，程序只需按约定从 `CKPT_RESUME_DIR` 接上、写 `checkpoints/step_XXXXXXXX/`（最后写 `DONE`）和 `result.json`；`savepoint.py runs` 和面板照常显示进度。存档不再收进 `experiments/target/`、`experiments/build/`、`experiments/renv/library/` 这些构建产物，`.gitignore` 也忽略它们。
+- 面板的检查清单：选了 Python 以外的语言而本机没有对应工具链（cargo；C++ 编译器和 cmake；julia；Rscript）时，列出一项并给出官方安装地址；`inventory.py` 列出各语言工具链的版本。
+- 为 Codex、Gemini 组长内嵌规则时，去掉只和 Claude Code 自己的模型有关的一行，给规则长度上限留出余量。
+
 ## 2026-12-20（v0.4.0 发布后）
 - 修复 Windows 免安装版：用浏览器下载、再用资源管理器解压后，文件都带着"来自网络"标记，.NET 拒绝加载窗口组件，app 不出自己的窗口，而是退回到浏览器里打开。打包时在程序旁边加上 `Easy Auto Research.exe.config`（`loadFromRemoteSources`），带标记也能正常弹出窗口。
 - README：Windows 11 开着"智能应用控制"时，没有签名的安装程序会被直接拦下，而且没有"仍要运行"按钮；补充说明改用免安装版，再不行就作为 Claude Code 插件安装。

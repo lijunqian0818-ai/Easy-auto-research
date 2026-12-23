@@ -16,3 +16,26 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
+  app-rs:
+    # The Rust version of the desktop app (app-rs/): its tests (they make a real project with this repository's
+    # workflow, so Python is needed), a release build, and the built program's own --selftest.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --release --manifest-path app-rs/Cargo.toml
+      - run: cargo build --release --manifest-path app-rs/Cargo.toml
+      - name: selftest of the built program
+        run: |
+          app-rs/target/release/easy-auto-research --selftest --template "$PWD" --out selftest.json
+          python -c "import json, sys; d = json.load(open('selftest.json')); print(d); sys.exit(0 if all(d[k] for k in ('new_project', 'claude_md', 'page', 'server', 'token_enforced')) else 1)"

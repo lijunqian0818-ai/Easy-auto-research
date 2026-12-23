@@ -189,6 +189,27 @@ class Projects(Home):
             r = launcher.create_project("x", str(self.tmp), "en")
         self.assertEqual(r["error"], launcher.say("en", "need_python"))
 
+    def test_the_coding_language_goes_into_team_json(self):
+        team = lambda r: json.loads((Path(r["path"]) / "team.json").read_text(encoding="utf-8"))
+        with mock.patch.object(launcher, "find_python", return_value=PY):
+            rust = launcher.create_project("rusty", str(self.tmp / "work"), "en", code_lang="rust")
+            plain = launcher.create_project("plain", str(self.tmp / "work"), "en")  # none given: python
+        self.assertTrue(rust["ok"], rust)
+        self.assertEqual(team(rust)["code_language"], "rust")
+        self.assertTrue(plain["ok"], plain)
+        self.assertEqual(team(plain)["code_language"], "python")
+        # the app offers exactly the languages the workflow knows
+        import team_config
+        self.assertEqual(list(launcher.CODE_LANGS), list(team_config.CODE_LANGUAGES))
+
+    def test_an_unknown_coding_language_is_refused_before_anything_is_made(self):
+        with mock.patch.object(launcher, "find_python", return_value=PY):
+            for bad in ("cobol", "Rust", " rust", "python --yes"):
+                r = launcher.create_project("x", str(self.tmp / "work"), "zh", code_lang=bad)
+                self.assertEqual(r, {"ok": False, "error": launcher.say("zh", "bad_code_lang")}, bad)
+        self.assertFalse((self.tmp / "work").exists())
+        self.assertEqual(launcher.say("en", "bad_code_lang"), "The main coding language must be Python, Rust, C++, Julia or R.")
+
     def test_remember_and_forget(self):
         a, b = self.tmp / "a", self.tmp / "b"
         launcher.remember(a)
@@ -266,11 +287,64 @@ class Server(Home):
         r = json.loads(self.call("/api/install", {"item": "rm -rf"})[1])
         self.assertFalse(r["ok"])
 
+    def test_the_create_request_carries_the_coding_language(self):
+        work = str(self.tmp / "work")
+        new = lambda **kw: json.loads(self.call("/api/new", {"parent": work, "lang": "en", **kw})[1])
+        with mock.patch.object(launcher, "find_python", return_value=PY):
+            julia = new(name="jl", code_lang="julia")
+            missing = new(name="none")
+            odd = new(name="odd", code_lang=5)  # not text: treated as missing, as the Rust app does
+            bad = new(name="bad", code_lang="cobol")
+        for r in (julia, missing, odd):
+            self.assertTrue(r["ok"], r)
+        team = lambda r: json.loads((Path(r["path"]) / "team.json").read_text(encoding="utf-8"))["code_language"]
+        self.assertEqual([team(julia), team(missing), team(odd)], ["julia", "python", "python"])
+        self.assertFalse(bad["ok"])
+        self.assertEqual(bad["error"], launcher.say(launcher.load_settings()["lang"], "bad_code_lang"))
+        self.assertFalse((self.tmp / "work" / "bad").exists())
+
     def test_selftest_passes_from_the_repository(self):
         out = self.tmp / "st.json"
         self.assertEqual(launcher.selftest(str(out)), 0)
         data = json.loads(out.read_text(encoding="utf-8"))
         self.assertTrue(data["token_enforced"])
+
+
+class Page(unittest.TestCase):
+    """app/launcher.html: the one page both apps serve (app-rs builds it in unchanged)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "app" / "launcher.html").read_text(encoding="utf-8")
+
+    def test_the_form_offers_the_coding_languages_and_sends_the_choice(self):
+        import re
+        select = re.search(r'<select id="clang"[^>]*>(.*?)</select>', self.html, re.S)
+        self.assertIsNotNone(select)
+        values = re.findall(r'<option value="([^"]+)"', select.group(1))
+        self.assertEqual(values, list(launcher.CODE_LANGS))
+        self.assertIn('<option value="python" selected>', select.group(1))  # python unless the user picks another
+        self.assertRegex(self.html, r'api\("/api/new", \{[^}]*code_lang: \$\("clang"\)\.value')
+
+    def test_one_dark_theme_and_nothing_from_outside(self):
+        self.assertNotIn("prefers-color-scheme", self.html)
+        self.assertIn("color-scheme: dark", self.html)
+        self.assertNotRegex(self.html, r'(src|href)="(https?:)?//')  # the CSP allows only the app itself
+
+    def test_every_text_has_both_languages(self):
+        import re
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        script = self.html[self.html.index("const T = {"):self.html.index("const URLS")]
+        import subprocess
+        out = subprocess.run([node, "-e", script + "process.stdout.write(JSON.stringify(T))"],
+                             capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        T = json.loads(out.stdout)
+        self.assertEqual(sorted(T["zh"]), sorted(T["en"]))
+        used = set(re.findall(r'data-tp?="([a-z_]+)"', self.html))
+        self.assertFalse(used - set(T["zh"]), "data-t keys without text")
 
 
 class ReleaseVersion(unittest.TestCase):

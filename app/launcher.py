@@ -433,6 +433,7 @@ TEXT = {
         "no_folder": "找不到这个文件夹，可能已经被移动或删除了。",
         "no_name": "请给项目起个名字。",
         "bad_name": "项目名字只能是一个文件夹名，不能含有 / \\ : * ? \" < > | 这些字符，也不能是 . 或 ..。",
+        "bad_code_lang": "主要编程语言只能是 Python、Rust、C++、Julia 或 R。",
         "bad_parent": "没法在这个位置建文件夹（{detail}）。请换一个位置，比如“文档”。",
         "busy": "这个项目正在创建，请稍等。",
         "failed": "没有建成：{detail}",
@@ -455,6 +456,7 @@ TEXT = {
         "no_folder": "This folder cannot be found; it may have been moved or deleted.",
         "no_name": "Give the project a name.",
         "bad_name": "The project name must be a single folder name, without / \\ : * ? \" < > |, and not . or ..",
+        "bad_code_lang": "The main coding language must be Python, Rust, C++, Julia or R.",
         "bad_parent": "Cannot make a folder in this place ({detail}). Choose another place, such as Documents.",
         "busy": "This project is being created; please wait.",
         "failed": "Not created: {detail}",
@@ -586,17 +588,25 @@ def write_idea(project: Path, idea: str) -> None:
 
 _CREATING: set = set()
 
+# The main languages a project's experiment code can be written in (team.json "code_language"; the same keys as
+# tools/team_config.py, which the app's own copy of the workflow checks again).
+CODE_LANGS = ("python", "rust", "cpp", "julia", "r")
 
-def create_project(name: str, parent: str, lang: str, idea: str = "", team_lang: str = "") -> dict:
+
+def create_project(name: str, parent: str, lang: str, idea: str = "", team_lang: str = "", code_lang: str = "") -> dict:
     """Make a new project with the workflow's own tools/new_project.py (run by the user's Python, the one the
     project will use). `lang` is the app's language for messages; `team_lang` is the language the team will speak
-    in the project (default: `lang`). {"ok": True, "path": ...} or {"ok": False, "error": plain sentence}."""
+    in the project (default: `lang`); `code_lang` the main language of its experiment code (one of CODE_LANGS;
+    empty means python). {"ok": True, "path": ...} or {"ok": False, "error": plain sentence}."""
     name = name.strip()
     team_lang = team_lang if team_lang in ("zh", "en") else lang
+    code_lang = code_lang or "python"
     if not name:
         return {"ok": False, "error": say(lang, "no_name")}
     if bad_name(name):
         return {"ok": False, "error": say(lang, "bad_name")}
+    if code_lang not in CODE_LANGS:
+        return {"ok": False, "error": say(lang, "bad_code_lang")}
     env = fresh_env()
     py = usable_python(env)
     if not py:
@@ -614,8 +624,8 @@ def create_project(name: str, parent: str, lang: str, idea: str = "", team_lang:
         except OSError as exc:
             return {"ok": False, "error": say(lang, "bad_parent", detail=exc.strerror or str(exc))}
         # -B: the user's Python must not leave __pycache__ inside the installed app
-        r = _run([py, "-B", str(template_root() / "tools" / "new_project.py"), str(dest), "--lang", team_lang],
-                 env, timeout=120)
+        r = _run([py, "-B", str(template_root() / "tools" / "new_project.py"), str(dest), "--lang", team_lang,
+                  "--code-lang", code_lang], env, timeout=120)
         if not r or r.returncode != 0:
             err = (r.stderr or r.stdout).strip().splitlines() if r else []
             return {"ok": False, "error": err[-1] if err else say(lang, "failed", detail="new_project.py")}
@@ -944,8 +954,10 @@ class Handler(BaseHTTPRequestHandler):
                 return {"ok": True, "how": "url", "url": plan["url"]}
             return {"ok": False, "error": "nothing to do"}
         if path == "/api/new":
+            code = body.get("code_lang")  # missing (or not text) means python; an unknown name is refused
             return create_project(str(body.get("name", "")), str(body.get("parent", "")), lang,
-                                  str(body.get("idea", ""))[:20000], team_lang=str(body.get("lang", "")))
+                                  str(body.get("idea", ""))[:20000], team_lang=str(body.get("lang", "")),
+                                  code_lang=code if isinstance(code, str) else "")
         if path == "/api/add":
             p = project()
             remember(p)

@@ -31,7 +31,32 @@ UI = {
         "The dashboard server is not responding. Run <code>python tools/dashboard.py</code> again.",
     "面板页面": "Dashboard pages",
     "总览": "Overview", "阵容": "Line-up", "装备": "Skills", "装备#verb": "Equip", "设备": "Devices",
-    "中文": "中文",
+    "中文": "中文", "切换到中文": "切换到中文",
+    # sidebar, page headers and the home page
+    "研究": "Research", "设置": "Settings", "主页": "Home", "任务记录": "Activity",
+    "研究走到了哪一步、什么在等你，一眼看清。": "Where the research stands and what is waiting for you, at a glance.",
+    "组长用大白话写的研究现状：结论、思路、阶段性成果、风险和用量。":
+        "The lead's plain account of the research: the verdict, the path taken, results so far, risks and usage.",
+    "你的原话，以及组长据此整理的研究问题和目标结果。":
+        "Your own words, and the research question and target results the lead drew from them.",
+    "团队最近做过的任务和改动过的文件。": "What the team has worked on lately, and the files it changed.",
+    "选组长、外部审稿人，以及实验代码用的编程语言。":
+        "Choose the lead, the outside reviewers and the programming language of the experiment code.",
+    "组长在研究流程里可以调用的 skill。": "The skills the lead may call in the workflow.",
+    "实验可以用哪些算力。": "Which compute the experiments may use.",
+    "实验运行到了哪一步，以及整个项目的存档。": "How far each experiment run has got, and snapshots of the whole project.",
+    "团队需要你的时候，怎么提醒你。": "How you are told when the team needs you.",
+    "当前阶段": "Current stage", "完成的阶段": "Stages done", "等你处理": "Waiting for you", "团队": "Team",
+    "{n} 个在工作": "{n} working", "都空闲": "All idle",
+    "全部完成": "All done", "还有 {n} 个阶段": "{n} stages to go",
+    "见下面的“需要你处理”": "See \"Needs you\" below", "现在没有要你做的事": "Nothing needs you right now",
+    "看任务记录 →": "See activity →",
+    # the experiments' main programming language (line-up page)
+    "主要编程语言": "Main coding language",
+    "团队用这种语言写这个项目的实验代码（experiments/src）。工作流自己的工具（tools/ 里的脚本）一直是 Python，不受影响。改动在组长下一次开工时生效。":
+        "The team writes this project's experiment code (experiments/src) in this language. The workflow's own tools (the scripts in tools/) stay Python either way. A change applies the next time the lead starts work.",
+    "已保存：实验代码的主要语言是 {lang}，组长下次开工时生效":
+        "Saved: the experiment code's main language is {lang}; this applies the next time the lead starts work",
     # line-up page
     "组长": "Lead",
     "组长负责拆任务、调度队员、在关卡向你汇报。换组长会自动生成新组长需要的规则和配置文件，并删掉上一位组长的；研究进度和已有产出不受影响。正在进行的会话不会自己停下，请先结束它再换。":
@@ -134,6 +159,7 @@ UI = {
     "组长还没有写这个文件。阶段 0（澄清想法）结束时会有，到时这里会自动出现。":
         "The lead has not written this file yet. It comes at the end of stage 0 (Clarify the idea) and will appear here by itself.",
     "更新于 {when}": "Updated {when}",
+    "“{what}”有新版本，你还没看过。": "There is a new version of \"{what}\" that you have not looked at yet.",
     "看看新版本": "Look at the new version", "换成新版本": "Use the new version",
     "磁盘上的新版本（只读，你的修改还在上面的框里）：": "The new version on disk (read only; your edits are still in the box above):",
     "idea.md 在 {time} 被改过（可能是组长改的），你这里还有没保存的修改。":
@@ -393,8 +419,8 @@ EXACT = {
     "尚未开始——等待用户在 00_idea/idea.md 写下想法后运行 /kickoff。":
         "Not started: write your idea in 00_idea/idea.md, then run /kickoff.",
     # to-do items
-    "先在下方写下你的想法并保存，然后在 Claude 里输入 /kickoff":
-        "Write your idea below and save it, then type /kickoff to the lead",
+    "先到“我的想法”页写下你的想法并保存，然后在 Claude 里输入 /kickoff":
+        "Write your idea on the \"My idea\" page and save it, then type /kickoff to the lead",
     "两位外部审稿人都已停用：之后的产出不会经过跨模型审查（可在“阵容”页重新启用）":
         "No independent outside reviewer is on: output will not be reviewed by another model (switch one on in Line-up)",
     # how to start each lead
@@ -443,7 +469,7 @@ EXACT = {
         "Optional: for experiments that need a GPU, switch on Colab in Devices and run the notebook yourself.",
     "研究想法": "Research idea",
     "00_idea/idea.md 还是空的": "00_idea/idea.md is still empty", "已填写": "Filled in",
-    "在本页下方“我的想法”里写下想法并保存。": "Write your idea under \"My idea\" below and save it.",
+    "到“我的想法”页写下想法并保存。": "Write your idea on the \"My idea\" page and save it.",
     # notes from switching the lead
     "CLAUDE.md 太长，放不进 Codex 的 32 KiB 规则上限，AGENTS.md 里改成了“开工前先读 CLAUDE.md”。这比直接内嵌弱一些：规则是否被读到取决于模型是否照做。":
         "CLAUDE.md is too long for Codex's 32 KiB rule limit, so AGENTS.md now says \"read CLAUDE.md before starting\". That is weaker than including the rules: whether they are read depends on the model doing so.",
@@ -458,6 +484,7 @@ EXACT = {
 
 PATTERNS = [(re.compile(p, re.S), t) for p, t in [
     (r"组长（(.+)）", "Lead ({1})"),
+    (r"编程语言只能是 (.+)：(.+)", "The programming language must be one of {1}: {2}"),  # team_config.clean()
     (r"恢复 (.+) 之前", "Before restoring {1}"),
     (r"组长：(.+)", "Lead: {1}"),
     (r"讨论：(.*)", "Discussion: {1}"),

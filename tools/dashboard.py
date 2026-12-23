@@ -118,6 +118,17 @@ TEXT = {
         "scan_slow": "统计用量花的时间太长，已经放弃这一次，一分钟后再试；这里显示的是上一次的结果。",
         "notify_failed": "没有保存：通知设置写不进去。",
         "test_failed": "发送测试消息时出了错。",
+        "code_label": "实验代码语言：{name}",
+        "code_missing": "这台电脑上没有找到 {what}",
+        "code_off_path": "{versions}；不在 PATH 上（{path}）",
+        "code_path_fix": "找到了，但终端里直接输入命令还用不了：把 {folder} 加进 PATH，或者重新打开终端和 Claude Code 再试。",
+        "code_fix_rust": "从官方安装程序 https://rustup.rs 安装 Rust（自带 cargo）。",
+        "code_gnu_path": "{versions}；项目路径里有非英文字符，这个工具链（{host}）的链接器写不进去，cargo build 会失败",
+        "code_gnu_fix": "在 experiments/.cargo/config.toml 里写 [build] target-dir = \"C:/cargo-target/{name}\"（任何只含英文字符的文件夹都行），或者把项目放到只含英文字符的路径下。",
+        "code_fix_cpp": "安装一个 C++ 编译器（Windows：Visual Studio 生成工具或 MinGW-w64；macOS：xcode-select --install；Linux：g++）和 CMake（https://cmake.org/download/）。",
+        "code_fix_julia": "从官方网站 https://julialang.org/downloads/ 安装 Julia。",
+        "code_fix_r": "从官方网站 https://www.r-project.org/ 安装 R；Windows 上还要把 R 的 bin 文件夹加进 PATH。",
+        "code_fix_tail": "团队不会自己安装系统软件。装好后重新打开 Claude Code，面板一分钟内会重新检测；也可以在面板里把实验代码语言换成已经装好的语言。",
     },
     "en": {
         "started": "Research team dashboard started: {url}   (close this window to stop it)",
@@ -142,6 +153,17 @@ TEXT = {
         "scan_slow": "Counting the usage took too long and was given up; it will try again in a minute. This shows the last count.",
         "notify_failed": "Not saved: the notification settings could not be written.",
         "test_failed": "Sending the test message failed.",
+        "code_label": "Experiment code language: {name}",
+        "code_missing": "Not found on this computer: {what}",
+        "code_off_path": "{versions}; not on PATH ({path})",
+        "code_path_fix": "Found, but a terminal cannot run it by name yet: add {folder} to PATH, or open the terminal and Claude Code again and retry.",
+        "code_fix_rust": "Install Rust (it comes with cargo) with the official installer at https://rustup.rs.",
+        "code_gnu_path": "{versions}; the project path has non-English letters, which the linker of this toolchain ({host}) cannot write to, so cargo build fails",
+        "code_gnu_fix": "Put [build] target-dir = \"C:/cargo-target/{name}\" (any folder whose path has only English letters) in experiments/.cargo/config.toml, or move the project to a path with only English letters.",
+        "code_fix_cpp": "Install a C++ compiler (Windows: Visual Studio Build Tools or MinGW-w64; macOS: xcode-select --install; Linux: g++) and CMake (https://cmake.org/download/).",
+        "code_fix_julia": "Install Julia from the official site, https://julialang.org/downloads/.",
+        "code_fix_r": "Install R from the official site, https://www.r-project.org/; on Windows also add R's bin folder to PATH.",
+        "code_fix_tail": "The team does not install system software itself. Once it is installed, open Claude Code again; the dashboard looks again within a minute. Or switch the experiment code language on the dashboard to one that is installed.",
     },
 }
 
@@ -483,7 +505,7 @@ def build_state() -> dict:
     for name in unanswered_outbox():
         todo.append({"kind": "optional", "text": f"可选：把 reviews/outbox/{name} 粘贴到 Gemini 桌面版做加强审查"})
     if idea_is_blank():
-        todo.append({"kind": "start", "text": "先在下方写下你的想法并保存，然后在 Claude 里输入 /kickoff"})
+        todo.append({"kind": "start", "text": "先到“我的想法”页写下你的想法并保存，然后在 Claude 里输入 /kickoff"})
 
     members = []
     for key, label, role in ROSTER:
@@ -528,8 +550,57 @@ def build_state() -> dict:
     }
 
 
-def readiness() -> dict:
-    """What a newcomer still has to set up. state: ok / todo (needed) / optional (works without it)."""
+def code_toolchain_item(cfg: dict, lang: str = "zh") -> dict | None:
+    """The readiness item for the experiments' programming language (team.json's code_language), written in
+    `lang`; None for Python (the item "Python" covers it). Missing toolchain: todo, with where the official
+    installer is. Found only outside PATH (a terminal opened before the install): optional."""
+    key = cfg.get("code_language", team_config.DEFAULT_CODE_LANGUAGE)
+    meta = team_config.CODE_LANGUAGES.get(key)
+    if meta is None or key == "python":
+        return None
+    label = say("code_label", lang, name=meta["label"])
+    try:
+        tc = inventory.toolchain(key)
+    except Exception:  # looking must never break the list; say it was not found
+        tc = {"found": False, "tools": [], "missing": list(meta["tools"])}
+    fix = say(f"code_fix_{key}", lang) + " " + say("code_fix_tail", lang)
+    if not tc.get("found"):
+        return {"key": "code", "label": label, "state": "todo",
+                "detail": say("code_missing", lang, what=", ".join(tc.get("missing") or meta["tools"])), "fix": fix}
+    versions = "; ".join(t.get("version") or t.get("name", "") for t in tc["tools"])
+    away = [t for t in tc["tools"] if not t.get("on_path")]
+    if away:
+        return {"key": "code", "label": label, "state": "optional",
+                "detail": say("code_off_path", lang, versions=versions, path=away[0]["path"]),
+                "fix": say("code_path_fix", lang, folder=str(Path(away[0]["path"]).parent))}
+    if _rust_cannot_link_here(tc):
+        name = re.sub(r"[^A-Za-z0-9_.-]+", "-", ROOT.name).strip("-.") or "project"
+        return {"key": "code", "label": label, "state": "optional",
+                "detail": say("code_gnu_path", lang, versions=versions, host=tc.get("host", "")),
+                "fix": say("code_gnu_fix", lang, name=name)}
+    return {"key": "code", "label": label, "state": "ok", "detail": versions, "fix": ""}
+
+
+def _rust_cannot_link_here(tc: dict) -> bool:
+    """Rust's windows-gnu toolchain (MinGW ld) cannot write its output into a folder whose path has non-ASCII
+    letters, and cargo builds under experiments/target. False when cargo's output already goes elsewhere."""
+    if not str(tc.get("host", "")).endswith("-windows-gnu") or str(ROOT).isascii():
+        return False
+    import ntpath  # this toolchain runs only on Windows, so its paths are Windows paths wherever this is checked
+    target = os.environ.get("CARGO_TARGET_DIR", "")
+    if target:
+        return not (ntpath.isabs(target) and target.isascii())  # a relative one is still inside the project
+    try:
+        config = (ROOT / "experiments" / ".cargo" / "config.toml").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return True
+    found = re.search(r'^\s*target-dir\s*=\s*["\']([^"\']*)["\']', config, re.MULTILINE)
+    return not (found and ntpath.isabs(found.group(1)) and found.group(1).isascii())
+
+
+def readiness(lang: str = "zh") -> dict:
+    """What a newcomer still has to set up. state: ok / todo (needed) / optional (works without it).
+    `lang` is for the items written here in both languages; the others are translated by i18n.py."""
     inv, cfg = inventory.get(), team_config.load()
     providers = {p["key"]: p for p in inv["providers"]}
     lead = team_config.LEADS[cfg["lead"]]
@@ -576,8 +647,12 @@ def readiness() -> dict:
         (gpus[0]["detail"] if gpus else "没有检测到 NVIDIA GPU，实验只能用 CPU 或云端"),
         note or "可选：需要 GPU 的实验可以在“设备”页启用 Colab，由你上传 notebook 运行。")
 
+    code = code_toolchain_item(cfg, lang)
+    if code is not None:
+        items.append(code)
+
     add("idea", "研究想法", "todo" if idea_is_blank() else "ok", "00_idea/idea.md 还是空的" if idea_is_blank() else "已填写",
-        "在本页下方“我的想法”里写下想法并保存。")
+        "到“我的想法”页写下想法并保存。")
     return {"items": items, "ready": all(i["state"] != "todo" for i in items)}
 
 
@@ -586,6 +661,8 @@ def config_payload() -> dict:
     return {"config": cfg, "mtime": team_config.mtime(), "slots": team_config.SLOTS,
             "leads": team_config.LEADS, "reviewers": team_config.REVIEWERS, "efforts": team_config.EFFORTS,
             "languages": [x for x in team_config.LANGUAGES if x],
+            # the experiments' programming languages, in the order the page lists them (the first is the default)
+            "code_languages": [{"key": k, "label": v["label"]} for k, v in team_config.CODE_LANGUAGES.items()],
             # the skills the stage workflow calls (CLAUDE.md, "ARS 用法"): equipped by default, kept by "use this loadout"
             "workflow": list(team_config.defaults()["skills"]["equipped"]),
             "independent": team_config.independent_reviewers(cfg)}
@@ -1109,7 +1186,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/savepoints":
             self.send_json(saves_payload())
         elif path == "/api/readiness":
-            self.send_json(readiness())
+            self.send_json(readiness(lang))
         elif path == "/api/inventory":
             self.send_json(inventory.get(refresh="refresh=1" in self.path))
         else:
@@ -1156,7 +1233,11 @@ class Handler(BaseHTTPRequestHandler):
             old = team_config.load()
             before = old["lead"]
             try:
-                cfg, _ = team_config.save(json.loads(body.decode("utf-8")))
+                data = json.loads(body.decode("utf-8"))
+                if isinstance(data, dict) and "code_language" not in data:
+                    # a page from before this setting existed must not quietly turn the choice back to Python
+                    data["code_language"] = old["code_language"]
+                cfg, _ = team_config.save(data)
             except ValueError as e:  # bad JSON, or settings that are not allowed
                 return self.send_json({"error": str(e) or "bad request", **config_payload()}, 400)
             except OSError as e:  # the file could not be written (locked, disk full): say so instead of dropping the request

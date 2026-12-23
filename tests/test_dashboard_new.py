@@ -661,6 +661,201 @@ class PageText(unittest.TestCase):
         self.assertNotIn("/api/skills/install", html)
 
 
+class PageLayout(unittest.TestCase):
+    """The frame: a sidebar that reaches every page, a home page, one dark theme, nothing loaded from elsewhere."""
+
+    def setUp(self):
+        self.html = (ROOT / "tools" / "dashboard.html").read_text(encoding="utf-8")
+        self.script = self.html.split("<script>", 1)[1]
+
+    def test_every_page_is_reachable_from_the_sidebar_and_has_a_header(self):
+        import re
+        tabs = json.loads(re.search(r"const TABS = (\[[^\]]*\])", self.script).group(1))
+        self.assertEqual(tabs[0], "home", "the home page is the default")
+        nav = self.html[self.html.index('<nav class="nav"'):self.html.index("</nav>")]
+        pages = self.script[self.script.index("const PAGES"):self.script.index("};", self.script.index("const PAGES"))]
+        for tab in tabs:
+            self.assertIn(f'data-tab="{tab}"', nav, tab)
+            self.assertIn(f'id="page-{tab}"', self.html, tab)
+            self.assertRegex(pages, rf"\b{tab}:\s*\[", tab)
+        self.assertEqual(sorted(re.findall(r'data-tab="([^"]+)"', nav)), sorted(tabs), "no sidebar item without a page")
+        self.assertIn("overview", self.script[self.script.index("const OLD_TABS"):][:80], "old #overview links still land on home")
+        for counter in ("gearcount", "savecount", "devcount", "dot-board", "dot-idea"):
+            self.assertIn(f'id="{counter}"', nav, counter)
+
+    def test_text_keeps_enough_contrast(self):
+        """WCAG AA (4.5:1) for the placeholder, white on the hovered main button, and the notes on dimmed cards."""
+        import re
+
+        def lum(hex_colour):
+            rgb = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+        def ratio(a, b):
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        for page in (ROOT / "tools" / "dashboard.html", ROOT / "app" / "launcher.html"):
+            html = page.read_text(encoding="utf-8")
+            style = html[html.index("<style>"):html.index("</style>")]
+            var = dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b", style))
+            colour = lambda v: var[v[6:-1]] if v.startswith("var(--") else v
+            placeholder = colour(re.search(r"::placeholder \{ color: ([^;]+);", style).group(1))
+            for surface in ("bg", "inset", "surface", "surface-2", "surface-3"):
+                self.assertGreaterEqual(ratio(placeholder, var[surface]), 4.5, f"{page.name}: placeholder on --{surface}")
+            self.assertGreaterEqual(ratio("#ffffff", var["accent-btn"]), 4.5, page.name)
+            self.assertGreaterEqual(ratio("#ffffff", var["accent-btn-hover"]), 4.5, f"{page.name}: hovered main button")
+        dim = [r for r in re.findall(r"([^{}]*\.card\.dim[^{}]*)\{([^}]*)\}", self.html) if "opacity" in r[1]]
+        for selectors, _ in dim:
+            for small in (".role", ".meta", ".note"):
+                self.assertNotIn(small, selectors, "see-through small text on a dimmed card falls below 4.5:1")
+
+    def test_one_dark_theme_and_nothing_from_outside(self):
+        import re
+        style = self.html[self.html.index("<style>"):self.html.index("</style>")]
+        self.assertNotIn("prefers-color-scheme", style, "dark whatever the system setting")
+        self.assertIn("color-scheme: dark", style)
+        self.assertNotRegex(style, r"@import|url\(", "no fonts or images from elsewhere (the page's CSP allows none)")
+        self.assertNotRegex(self.html, r'(?:src|href)="(?:https?:)?//', "nothing is loaded from another host")
+        self.assertNotIn("hsl(", self.script, "skill badges are one quiet tone, not a colour per skill")
+
+    def test_the_coding_language_is_saved_with_the_other_team_settings(self):
+        self.assertIn('id="codelang"', self.html)
+        handler = self.script[self.script.index('e.target.id === "codelang"'):][:300]
+        self.assertIn("change(c => { c.code_language = key; }", handler, "saved through the same POST /api/config as the rest")
+        self.assertIn("主要编程语言", i18n.UI)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+class PageCodeLanguage(unittest.TestCase):
+    """The coding-language select and the home tiles, run in Node with the whole page script."""
+
+    HARNESS = r"""
+const vm = require("vm");
+const els = {};
+const fake = id => ({ id, style: {}, hidden: false, textContent: "", innerHTML: "", value: "", dataset: {}, disabled: false,
+  readOnly: false, open: false, type: "", placeholder: "", title: "",
+  classList: { on: {}, toggle(c, v) { this.on[c] = !!v; }, add() {}, remove() {}, contains() { return false; } }, addEventListener() {},
+  setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; }, querySelectorAll() { return []; },
+  querySelector() { return null; }, contains() { return false; }, focus() {}, scrollIntoView() {}, showModal() {}, close() {},
+  closest() { return null; } });
+const ctx = {
+  console, Intl, JSON, Math, Date, Promise, Object, Array, Set, Map, String, Number, Error, RegExp, setTimeout, clearTimeout,
+  AbortController, encodeURIComponent, setInterval: () => 0, clearInterval: () => {},
+  document: { getElementById: id => els[id] || (els[id] = fake(id)), querySelectorAll: () => [], querySelector: () => fake("q"),
+              addEventListener() {}, documentElement: {}, visibilityState: "visible", activeElement: null, title: "" },
+  window: { addEventListener() {}, scrollTo() {} },
+  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  navigator: { language: "zh-CN" }, location: { hash: "" }, history: { replaceState() {} },
+  getSelection: () => null, confirm: () => true, fetch: () => new Promise(() => {}),
+};
+vm.createContext(ctx);
+vm.runInContext(SCRIPT, ctx);
+const out = {};
+const pick = (config, langs) => { ctx.CONF = { config, code_languages: langs }; vm.runInContext("conf = CONF; saving = false; renderCodeLang();", ctx);
+  return { value: els.codelang.value, options: (els.codelang.innerHTML.match(/value="[^"]*"/g) || []).length }; };
+out.none = pick({}, undefined);                 // a team.json from before the setting, and a server from before it
+out.rust = pick({ code_language: "rust" }, [{ key: "python", label: "Python" }, { key: "rust", label: "Rust" }]);
+out.unknown = pick({ code_language: "cobol" }, [{ key: "python", label: "Python" }]);
+vm.runInContext(`render({ now: 100, project: "p", tracking: { has_events: false },
+  status: { current: "", stages: [{ n: 0, name: "a", state: "done" }, { n: 1, name: "b", state: "gate" }, { n: 2, name: "c", state: "todo" }] },
+  lead: { state: "working" }, members: [{ key: "lead", label: "L", role: "" },
+    { key: "researcher", label: "R", role: "", running: [{ description: "x", duration: 1 }], stale: [] }], items: [], todo: [], files: [] });
+  serverTodo = [{ kind: "gate", text: "decide" }]; renderTodo();`, ctx);
+out.tiles = { stage: els["tv-stage"].textContent, done: els["tv-done"].textContent, bar: els["tb-done"].style.width,
+              team: els["tv-team"].textContent, todo: els["tv-todo"].textContent, attn: els["tile-todo"].classList.on.attn,
+              go: /data-act="go" data-id="board"/.test(els.todolist.innerHTML) };
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
+    def test_the_select_shows_the_saved_language_and_python_when_none(self):
+        html = (ROOT / "tools" / "dashboard.html").read_text(encoding="utf-8")
+        script = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+        folder = Path(tempfile.mkdtemp(prefix="ear-js-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = folder / "codelang.js"
+        path.write_text(self.HARNESS.replace("SCRIPT", json.dumps(script)), encoding="utf-8")
+        p = subprocess.run(["node", str(path)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        out = json.loads(p.stdout.strip().splitlines()[-1])
+        self.assertEqual(out["none"], {"value": "python", "options": 5}, "missing means Python; the page's own list as fallback")
+        self.assertEqual(out["rust"], {"value": "rust", "options": 2}, "the server's list wins")
+        self.assertEqual(out["unknown"]["value"], "python")
+        self.assertEqual(out["tiles"], {"stage": "阶段 1", "done": "1 / 3", "bar": "33%", "team": "2 个在工作",
+                                        "todo": "1", "attn": True, "go": True})
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+class PageNewFromTheLead(unittest.TestCase):
+    """What the lead wrote from the idea is flagged from every page, and counts as seen only once it is on screen."""
+
+    HARNESS = r"""
+const vm = require("vm");
+const els = {};
+const fake = id => ({ id, style: {}, hidden: id.startsWith("dot-"), textContent: "", innerHTML: "", value: "", dataset: {}, disabled: false,
+  readOnly: false, open: false, type: "", placeholder: "", title: "",
+  classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } }, addEventListener() {},
+  setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; }, querySelectorAll() { return []; },
+  querySelector() { return null; }, contains() { return false; }, focus() {}, scrollIntoView() {}, showModal() {}, close() {},
+  closest() { return null; } });
+const store = {};
+const ctx = {
+  console, Intl, JSON, Math, Date, Promise, Object, Array, Set, Map, String, Number, Error, RegExp, setTimeout, clearTimeout,
+  AbortController, encodeURIComponent, setInterval: () => 0, clearInterval: () => {},
+  document: { getElementById: id => els[id] || (els[id] = fake(id)), querySelectorAll: () => [], querySelector: () => fake("q"),
+              addEventListener() {}, documentElement: {}, visibilityState: "visible", activeElement: null, title: "" },
+  window: { addEventListener() {}, scrollTo() {} },
+  localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+  navigator: { language: "zh-CN" }, location: { hash: "" }, history: { replaceState() {} },
+  getSelection: () => null, confirm: () => true, fetch: () => new Promise(() => {}),
+};
+vm.createContext(ctx);
+vm.runInContext(SCRIPT, ctx);
+const snap = () => ({ seen: store["briefSeen:question"] || null, dot: els["dot-question"].hidden, nav: els["dot-idea"].hidden,
+                      todo: /data-act="gobrief" data-id="question"/.test(els.todolist.innerHTML) });
+const out = {};
+const brief = v => `brief = { idea: { content: "x", version: "i1", mtime: 1 }, question: { content: "q", version: "${v}", mtime: 2 },
+                              target: { content: "", version: null, mtime: 0 } };`;
+// the user left the question tab open on the idea page, then went home; the lead writes a new version
+vm.runInContext(`show("home"); briefTab = "question"; ${brief("v1")} renderBrief();`, ctx);
+out.home = snap();
+vm.runInContext(`show("idea")`, ctx);
+out.idea = snap();
+vm.runInContext(`show("home"); ${brief("v2")} renderBrief();`, ctx);
+out.home_again = snap();
+ctx.document.visibilityState = "hidden";
+vm.runInContext(`show("idea")`, ctx);
+out.hidden_window = snap();
+ctx.document.visibilityState = "visible";
+vm.runInContext(`renderBrief()`, ctx);
+out.back = snap();
+out.go = ["optional", "todo"].map(s => vm.runInContext(`JSON.stringify(readyGo("code", "${s}"))`, ctx));
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
+    def test_a_new_version_is_flagged_and_marked_seen_only_on_screen(self):
+        html = (ROOT / "tools" / "dashboard.html").read_text(encoding="utf-8")
+        script = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+        folder = Path(tempfile.mkdtemp(prefix="ear-js-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = folder / "brief.js"
+        path.write_text(self.HARNESS.replace("SCRIPT", json.dumps(script)), encoding="utf-8")
+        p = subprocess.run(["node", str(path)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        out = json.loads(p.stdout.strip().splitlines()[-1])
+        unseen = lambda seen: {"seen": seen, "dot": False, "nav": False, "todo": True}
+        self.assertEqual(out["home"], unseen(None), "not seen while another page shows: a dot on the tab, in the sidebar, a to-do")
+        self.assertEqual(out["idea"], {"seen": "v1", "dot": True, "nav": True, "todo": False}, "opening the page shows it")
+        self.assertEqual(out["home_again"], unseen("v1"))
+        self.assertEqual(out["hidden_window"], unseen("v1"), "a hidden window shows nothing")
+        self.assertEqual(out["back"], {"seen": "v2", "dot": True, "nav": True, "todo": False})
+        self.assertEqual(out["go"], ["null", '["go","team"]'],
+                         "Line-up can switch a missing language, not put one on PATH")
+
+
 class OnePerPort(Sandbox):
     def test_a_second_dashboard_cannot_take_a_port_in_use(self):
         first = dashboard.Server(("127.0.0.1", 0), dashboard.Handler)

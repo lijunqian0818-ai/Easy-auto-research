@@ -6,8 +6,10 @@
     python tools/inventory.py --json      # the full result as JSON
 
 It looks for: the command-line tools of the model providers and whether they are logged in,
-the compute devices (CPU, memory, NVIDIA GPUs, optional cloud options), and the skills
-installed for Claude Code (personal, project and plugin skills).
+the compute devices (CPU, memory, NVIDIA GPUs, optional cloud options), the skills
+installed for Claude Code (personal, project and plugin skills), and the toolchains for each
+language the experiment code can be written in (team.json's code_language: cargo, a C++
+compiler and cmake, julia, Rscript), with their versions.
 
 It only looks. It changes nothing except its own cache, .dashboard/inventory.json.
 Login tokens and API keys are never read: only whether one exists.
@@ -38,10 +40,14 @@ _memory: dict | None = None
 TEXT = {
     "zh": {"providers": "模型提供方", "devices": "设备（[启用] / [停用] 来自 team.json）",
            "on": "启用", "off": "停用", "unavailable": "不可用", "note": "  注意：{note}",
-           "skills": "skill：已安装 {installed} 个，已装备 {equipped} 个"},
+           "skills": "skill：已安装 {installed} 个，已装备 {equipped} 个",
+           "toolchains": "实验代码的工具链（* = team.json 里选的 code_language）", "missing": "没有找到 {what}",
+           "not_on_path": "（不在 PATH 上：{path}）"},
     "en": {"providers": "Model providers", "devices": "Devices ([on] / [off] comes from team.json)",
            "on": "on", "off": "off", "unavailable": "not available", "note": "  Note: {note}",
-           "skills": "Skills: {installed} installed, {equipped} equipped"},
+           "skills": "Skills: {installed} installed, {equipped} equipped",
+           "toolchains": "Toolchains for the experiment code (* = code_language chosen in team.json)", "missing": "not found: {what}",
+           "not_on_path": " (not on PATH: {path})"},
 }
 
 
@@ -213,6 +219,93 @@ def devices() -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- toolchains for the experiment code
+
+TOOLCHAIN_S = 60  # a toolchain found (or not) is looked for again after this long
+_toolchains: dict[str, tuple[float, dict]] = {}  # code language -> (when, what toolchain() found)
+_toolchain_lock = threading.Lock()  # not _lock: get() holds that one while collect() calls toolchains()
+
+
+def _first_dir(pattern: str, base: Path) -> list[Path]:
+    """Folders matching `pattern` under `base`, newest name first (R-4.4.1 before R-4.3.0)."""
+    try:
+        return sorted((p for p in base.glob(pattern) if p.is_dir()), key=lambda p: p.name, reverse=True)
+    except OSError:
+        return []
+
+
+def find_tool(cmd: str) -> tuple[str | None, bool]:
+    """(path, on PATH) for a toolchain command. Besides PATH it looks in the places the official
+    installers put them, where a new terminal may not see them yet (rustup's ~/.cargo/bin, juliaup,
+    R and CMake under Program Files): such a hit is (path, False)."""
+    hit = shutil.which(cmd)
+    if hit:
+        return hit, True
+    home, exe = Path.home(), cmd + (".exe" if os.name == "nt" else "")
+    places = [Path(os.environ.get("CARGO_HOME") or home / ".cargo") / "bin", home / ".juliaup" / "bin"]
+    if os.name == "nt":
+        programs = [Path(os.environ.get(v, "")) for v in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA") if os.environ.get(v)]
+        for base in programs:
+            places += [d / "bin" for d in _first_dir("R/R-*", base)]
+            places += [d / "bin" for d in _first_dir("Julia*", base)] + [d / "bin" for d in _first_dir("Programs/Julia*", base)]
+            places.append(base / "CMake" / "bin")
+    elif sys.platform == "darwin":
+        places += [Path("/Library/Frameworks/R.framework/Resources/bin"), Path("/Applications/CMake.app/Contents/bin")]
+    for place in places:
+        if (place / exe).is_file():
+            return str(place / exe), False
+    return None, False
+
+
+def _version(path: str) -> str:
+    """The first line of `<tool> --version` (a short timeout; an empty string when it says nothing)."""
+    code, out = run([path, "--version"], timeout=10)
+    line = next((l.strip() for l in out.splitlines() if l.strip()), "") if code == 0 else ""
+    return line[:120]
+
+
+def toolchain(lang: str, refresh: bool = False) -> dict:
+    """What this computer has for writing experiment code in `lang` (a key of team_config.CODE_LANGUAGES):
+    {"lang", "found", "tools": [{"name", "path", "on_path", "version"}], "missing": [names]}. Python is the
+    interpreter running this. Remembered for TOOLCHAIN_S seconds: the dashboard asks every few seconds."""
+    now = time.time()
+    with _toolchain_lock:
+        hit = _toolchains.get(lang)
+        if hit and not refresh and now - hit[0] < TOOLCHAIN_S:
+            return hit[1]
+    tools, missing = [], []
+    if lang == "python":
+        tools.append({"name": "python", "path": sys.executable, "on_path": True, "version": f"Python {platform.python_version()}"})
+    else:
+        wanted = {"rust": [["cargo"], ["rustc"]], "julia": [["julia"]], "r": [["Rscript"]],
+                  "cpp": [["g++", "clang++", "cl", "c++"], ["cmake"]]}.get(lang, [])
+        for options in wanted:
+            for cmd in options:
+                path, on_path = find_tool(cmd)
+                if path:
+                    # cl (MSVC) prints its banner only without arguments and has no --version
+                    tools.append({"name": cmd, "path": path, "on_path": on_path,
+                                  "version": "" if cmd == "cl" else _version(path)})
+                    break
+            else:
+                missing.append(" / ".join(options) if len(options) > 1 else options[0])
+    info = {"lang": lang, "found": bool(tools) and not missing, "tools": tools, "missing": missing}
+    rustc = next((t["path"] for t in tools if t["name"] == "rustc"), None)
+    if rustc:  # the target it builds for: the -windows-gnu linker cannot write into a folder with non-ASCII letters
+        code, out = run([rustc, "-vV"], timeout=10)
+        info["host"] = next((l.split(":", 1)[1].strip() for l in out.splitlines() if l.startswith("host:")), "") if code == 0 else ""
+    with _toolchain_lock:
+        _toolchains[lang] = (time.time(), info)
+    return info
+
+
+def toolchains() -> list[dict]:
+    """toolchain() for every code language the team can choose."""
+    import team_config
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        return list(pool.map(lambda key: toolchain(key, refresh=True), team_config.CODE_LANGUAGES))
+
+
 # ---------------------------------------------------------------- skills
 
 def _frontmatter(path: Path) -> dict:
@@ -291,13 +384,14 @@ def skills() -> list[dict]:
 def collect() -> dict:
     with ThreadPoolExecutor(max_workers=6) as pool:
         jobs = [pool.submit(f) for f in (_claude, _codex, _agy, _gemini_cli)]
-        dev, sk = pool.submit(devices), pool.submit(skills)
+        dev, sk, tc = pool.submit(devices), pool.submit(skills), pool.submit(toolchains)
         providers = [j.result() for j in jobs]
     try:
         free = shutil.disk_usage(ROOT).free / 2**30
     except OSError:
         free = None
     return {"ts": time.time(), "providers": providers, "devices": dev.result(), "skills": sk.result(),
+            "toolchains": tc.result(),
             "disk_free_gb": round(free, 1) if free is not None else None,
             "python": platform.python_version(), "os": f"{platform.system()} {platform.release()}"}
 
@@ -360,6 +454,15 @@ def main() -> int:
     print(t["skills"].format(installed=len(inv["skills"]), equipped=len(equipped)))
     for s in equipped:
         print(f"  {s}")
+    print(t["toolchains"])
+    for key, meta in team_config.CODE_LANGUAGES.items():
+        tc = next((x for x in inv.get("toolchains") or [] if isinstance(x, dict) and x.get("lang") == key), None)
+        tc = tc or toolchain(key)  # a cached result from before toolchains were collected
+        mark = "*" if cfg["code_language"] == key else " "
+        found = "; ".join(f"{x['version'] or x['name']}" + ("" if x["on_path"] else t["not_on_path"].format(path=x["path"]))
+                          for x in tc["tools"])
+        missing = t["missing"].format(what=", ".join(tc["missing"])) if tc["missing"] else ""
+        print(f" {mark}{meta['label']:<8}" + "; ".join(x for x in (found, missing) if x))
     return 0
 
 

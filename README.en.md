@@ -4,6 +4,9 @@
 
 A multi-agent research workflow. One model leads a small team (a literature scout, a researcher and a writer), models from other vendors review the work independently, and the team takes an idea towards a paper with both theory and experiments. You decide at five gates.
 
+<p align="center"><img src="https://raw.githubusercontent.com/lijunqian0818-ai/Easy-auto-research/main/docs/demo.webp" alt="Dashboard demo: Home, Results, My idea, choosing the experiment language, switching the language" width="800"></p>
+<p align="center">The dashboard in 15 seconds (a demo project) · <a href="https://github.com/lijunqian0818-ai/Easy-auto-research/raw/main/docs/demo.mp4">download the full-quality video (MP4, 3 MB)</a></p>
+
 > This is an early version, aimed at optimization × AI research. The dashboard works in Chinese and English. The lead talks to you in the language you choose. The rules the team follows are in `CLAUDE.md` (Chinese); [CLAUDE.en.md](CLAUDE.en.md) is an English translation for you to read, and [GUIDE.en.md](GUIDE.en.md) is the detailed user guide. The workflow is most complete with Claude as the lead. GPT (Codex) or Gemini (Antigravity) as the lead is experimental: each mechanism was tested, but no full research stage has been run with them.
 
 ## What it does
@@ -50,7 +53,7 @@ In the app:
 /easy-research:new
 ```
 
-The last command creates a research project folder and tells you what to do next: open that folder in Claude Code, write your idea, type `/kickoff`. The new project is set to the language you wrote to it in (English or Chinese). To change it, open the dashboard and click **English** / **中文** at the top right; the lead then talks to you in that language too.
+The last command creates a research project folder and tells you what to do next: open that folder in Claude Code, write your idea, type `/kickoff`. The new project is set to the language you wrote to it in (English or Chinese). To change it, open the dashboard and click **English** / **中文** at the bottom of the sidebar; the lead then talks to you in that language too.
 
 If something goes wrong:
 
@@ -67,13 +70,13 @@ If something goes wrong:
    ```
    python tools/new_project.py ../my-research --lang en
    ```
-   This makes your own research project folder, `my-research`, **next to** the template folder (`../` means "one level up", so the two folders sit side by side). `--lang en` makes it an English project from the start. Keep unpublished ideas only here.
+   This makes your own research project folder, `my-research`, **next to** the template folder (`../` means "one level up", so the two folders sit side by side). `--lang en` makes it an English project from the start. Keep unpublished ideas only here. To write the experiment code in Rust, C++, Julia or R, add `--code-lang rust` (or `cpp`, `julia`, `r`; the default is Python); it can be changed later on the dashboard.
 3. Open the new `my-research` folder with Claude Code.
-4. To see the dashboard: in `my-research`, double-click `启动面板.bat` (Windows), or in a terminal there run `./start_dashboard.sh` (macOS / Linux) or `python tools/dashboard.py --open`. Click **English** / **中文** at the top right to change the language; the lead then talks to you in that language too.
-5. Write your idea in `00_idea/idea.md` (or under "My idea" on the dashboard's Overview page, then save).
+4. To see the dashboard: in `my-research`, double-click `启动面板.bat` (Windows), or in a terminal there run `./start_dashboard.sh` (macOS / Linux) or `python tools/dashboard.py --open`. Click **English** / **中文** at the bottom of the sidebar to change the language; the lead then talks to you in that language too.
+5. Write your idea in `00_idea/idea.md` (or on the dashboard's "My idea" page, then save).
 6. Type `/kickoff` to Claude.
 
-"Before you start" at the top of the Overview page lists what is still missing.
+"Before you start" on the dashboard's Home page lists what is still missing.
 
 ## Folders
 
@@ -83,7 +86,7 @@ If something goes wrong:
 | `.claude/` | The team members' roles, the shortcut commands, the dashboard's recording hooks |
 | `tools/` | Dashboard, outside review, search, download, machine inventory, the generator for other leads, new-project script |
 | `tests/` | This template's own automated tests: `python -m unittest discover -s tests` (new research projects do not get it) |
-| `team.json` | Team settings, created the first time the dashboard opens (or by `new_project.py --lang`) and written by the dashboard (not committed) |
+| `team.json` | Team settings (including the experiment code language, `code_language`), created the first time the dashboard opens (or by `new_project.py --lang` / `--code-lang`) and written by the dashboard (not committed) |
 | `00_idea/` `literature/` `theory/` `experiments/` `paper/` `reviews/` | What each research stage produces |
 
 ## Things you must know

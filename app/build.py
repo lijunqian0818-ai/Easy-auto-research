@@ -40,7 +40,7 @@ REPO = HERE.parent
 BUILD = HERE / "build"
 NAME = "Easy Auto Research"
 FILE_NAME = "EasyAutoResearch"
-LEAVE_OUT = ("tests", ".github", "app")
+LEAVE_OUT = ("tests", ".github", "app", "app-rs", "docs")
 VERSION = re.compile(r"v?\d+(\.\d+){1,3}([-+][0-9A-Za-z.-]+)?")
 
 

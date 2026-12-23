@@ -135,6 +135,8 @@ def codex_preamble(partner: str, partner_label: str, team: list[dict], cmds: lis
     skills = " ".join(f"`${c['name']}`" for c in cmds)
     rules_ref = ("下面“团队规则原文”" if inline else
                  "项目根目录的 `CLAUDE.md`（团队规则原文，**每次开始工作前先完整读一遍**）")
+    # embedded rules leave that line out (rules_without_ars); CLAUDE.md itself still has it
+    models = "" if inline else "| “环境说明”里关于 Fable / Opus 模型和强度的话 | 与你无关，忽略 |\n"
     return f"""# 研究团队规则（组长：Codex）
 
 你（Codex CLI 主会话）是这个研究团队的**组长 (PI)**。{rules_ref}是为 Claude Code 写的，除下表外**全部适用于你**。
@@ -151,8 +153,7 @@ def codex_preamble(partner: str, partner_label: str, team: list[dict], cmds: lis
 | “不要直接运行 `codex` / `agy` / `gemini`” | 同样不要直接运行 `claude` / `agy` / `gemini`；外部模型只通过 `python tools/ask_reviewer.py` 调用 |
 | ARS 插件、ARS skill（`deep-research`、`sr-screener`、`academic-paper`、`academic-paper-reviewer`） | ARS 是 Claude Code 插件，**你用不了**。规则里每一处“运行 ARS ××”都改为：你自己按那一步的目的完成（文献综述、按标准筛选、事实核查、方法审查、模拟审稿、引用核查），并在该步的产出文件和关卡汇报里写明“未使用 ARS，由组长直接完成”。不要写成运行过 ARS |
 | `team.json` 的 `skills.equipped` | 装备栏里的个人 skill 和项目 skill 已经复制到 `.agents/skills/`，你可以直接用，并且只用这些（外加上面几个命令 skill）。装备栏里的 Claude 插件 skill（名字里带冒号的，如 `academic-research-skills:deep-research`）你用不了，当作没有装备 |
-| “环境说明”里关于 Fable / Opus 模型和强度的话 | 与你无关，忽略 |
-| “想改流程就改 CLAUDE.md” | 仍然改 `CLAUDE.md`，然后运行 `python tools/adapt.py` 重新生成本文件。不要直接改本文件 |
+{models}| “想改流程就改 CLAUDE.md” | 仍然改 `CLAUDE.md`，然后运行 `python tools/adapt.py` 重新生成本文件。不要直接改本文件 |
 
 其余全部照旧：阶段和关卡、到关卡必须停下等用户、`STATUS.md` 的写法、`team.json`、搜索与下载规则、铁律。
 """
@@ -174,13 +175,21 @@ def portable_skills(cfg: dict, notes: list[str]) -> dict[str, Path]:
     return copies
 
 
+# The line of "环境说明" about the models Claude Code runs: it does not concern another lead (when the rules are
+# pointed at instead of embedded, the preamble says to ignore it).
+CLAUDE_ONLY_LINE = "- 组长和子 agent 用哪个模型、什么强度，由用户在 Claude Code 里选"
+
+
 def rules_without_ars() -> str:
-    """CLAUDE.md without its "ARS 用法" section. ARS is a Claude Code plugin that another lead cannot use
-    (the preamble says what to do instead), and leaving the section out keeps the rules under Codex's size limit."""
+    """CLAUDE.md without its "ARS 用法" section and without the line about Claude Code's own models. ARS is a
+    Claude Code plugin that another lead cannot use (the preamble says what to do instead), and leaving both
+    out keeps the rules under Codex's size limit."""
     rules = read(ROOT / "CLAUDE.md")
     start = rules.find("\n## ARS 用法")
     end = rules.find("\n---\n", start) if start >= 0 else -1
-    return rules if end < 0 else rules[:start] + rules[end + len("\n---\n"):]
+    if end >= 0:
+        rules = rules[:start] + rules[end + len("\n---\n"):]
+    return "".join(line for line in rules.splitlines(keepends=True) if not line.startswith(CLAUDE_ONLY_LINE))
 
 
 def codex_files(cfg: dict) -> tuple[dict[str, str], dict[str, Path], list[str]]:
@@ -254,6 +263,7 @@ def agy_preamble(team: list[dict], cmds: list[dict], inline: bool) -> str:
     skills = " ".join(f"`/{c['name']}`" for c in cmds)
     rules_ref = ("下面“团队规则原文”" if inline else
                  "项目根目录的 `CLAUDE.md`（团队规则原文，**每次开始工作前先完整读一遍**）")
+    models = "" if inline else "| “环境说明”里关于组长模型和强度的话 | 与你无关，忽略 |\n"
     return f"""# 研究团队规则（组长：Gemini / Antigravity）
 
 你（Antigravity CLI 主会话）是这个研究团队的**组长 (PI)**。{rules_ref}是为 Claude Code 写的，除下表外**全部适用于你**。
@@ -271,8 +281,7 @@ def agy_preamble(team: list[dict], cmds: list[dict], inline: bool) -> str:
 | ARS 插件、ARS skill（`deep-research`、`sr-screener`、`academic-paper`、`academic-paper-reviewer`） | ARS 是 Claude Code 插件，**你用不了**。规则里每一处“运行 ARS ××”都改为：你自己按那一步的目的完成（文献综述、按标准筛选、事实核查、方法审查、模拟审稿、引用核查），并在该步的产出文件和关卡汇报里写明“未使用 ARS，由组长直接完成”。不要写成运行过 ARS |
 | `team.json` 的 `skills.equipped` | 装备栏里的个人 skill 和项目 skill 已经复制到 `.agents/skills/`，你可以直接用，并且只用这些（外加上面几个命令 skill）。装备栏里的 Claude 插件 skill（名字里带冒号的）你用不了，当作没有装备 |
 | “Gemini 加强审查（可选的人工通道）” | 改为 Claude 加强审查：用 `--reviewer claude --manual` 写出请求，由用户粘贴到 Claude 应用 |
-| “环境说明”里关于组长模型和强度的话 | 与你无关，忽略 |
-| “想改流程就改 CLAUDE.md” | 仍然改 `CLAUDE.md`，然后运行 `python tools/adapt.py` 重新生成本文件。不要直接改本文件 |
+{models}| “想改流程就改 CLAUDE.md” | 仍然改 `CLAUDE.md`，然后运行 `python tools/adapt.py` 重新生成本文件。不要直接改本文件 |
 
 其余全部照旧：阶段和关卡、到关卡必须停下等用户、`STATUS.md` 的写法、`team.json`、搜索与下载规则、铁律。
 """
